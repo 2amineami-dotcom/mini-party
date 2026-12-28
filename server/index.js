@@ -13,9 +13,63 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+// Redirection automatique HTTP -> HTTPS en production (ex: Render)
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === "production" && req.headers["x-forwarded-proto"] !== "https") {
+    return res.redirect(301, `https://${req.headers.host}${req.url}`);
+  }
+  next();
+});
+
+// En-têtes de sécurité HTTP stricts
+app.use((_req, res, next) => {
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data:",
+      "connect-src 'self' ws: wss:",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ")
+  );
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  }
+  next();
+});
+
+// Rate limiter simple anti-spam par IP (max 180 requêtes HTTP / minute)
+const httpHits = new Map();
+app.use((req, res, next) => {
+  const ip = req.ip || "unknown";
+  const now = Date.now();
+  let entry = httpHits.get(ip);
+  if (!entry || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + 60_000 };
+    httpHits.set(ip, entry);
+  }
+  entry.count += 1;
+  if (entry.count > 180) {
+    return res.status(429).send("Trop de requêtes, réessaie dans un instant.");
+  }
+  next();
+});
+
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
-  maxHttpBufferSize: 5e6 // 5MB pour les dessins canvas en PNG/WebP
+  maxHttpBufferSize: 2e6 // 2MB max pour les dessins canvas
 });
 
 app.use(express.static(path.join(__dirname, "..", "public")));
@@ -23,6 +77,25 @@ app.use(express.static(path.join(__dirname, "..", "public")));
 const AVATARS = ["🦊", "🐱", "🐸", "🐼", "🦄", "🐙", "🦁", "🐵", "🐧", "🦖", "🐝", "🦉", "👾", "🤖", "👻", "🧙"];
 
 const rooms = new Map();
+const MAX_ROOMS = 200;
+
+// Anti-spam sur les événements Socket.IO (max 45 événements / 10 secondes par connexion)
+function isRateLimited(socket) {
+  const now = Date.now();
+  if (!socket.data.rl || now > socket.data.rl.resetAt) {
+    socket.data.rl = { count: 0, resetAt: now + 10_000 };
+  }
+  socket.data.rl.count += 1;
+  return socket.data.rl.count > 45;
+}
+
+function isValidDrawing(dataUrl) {
+  return (
+    typeof dataUrl === "string" &&
+    dataUrl.length <= 1_800_000 &&
+    dataUrl.startsWith("data:image/png;base64,")
+  );
+}
 
 function generateRoomCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -96,7 +169,17 @@ function leaveCurrentRoom(socket) {
 }
 
 io.on("connection", (socket) => {
+  socket.use((_packet, next) => {
+    if (isRateLimited(socket)) {
+      return next(new Error("Trop d'actions trop rapidement."));
+    }
+    next();
+  });
+
   socket.on("room:create", ({ name, avatar, game }, cb) => {
+    if (rooms.size >= MAX_ROOMS) {
+      return cb?.({ ok: false, error: "Trop de salons actifs pour le moment." });
+    }
     leaveCurrentRoom(socket);
     const code = generateRoomCode();
     const cleanName = String(name || "Joueur").trim().slice(0, 18) || "Joueur";
@@ -269,6 +352,7 @@ io.on("connection", (socket) => {
   socket.on("gartic:submit", ({ content }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || !(room.engine instanceof GarticEngine)) return;
+    if (room.engine.phase === "draw" && !isValidDrawing(content)) return;
     room.engine.submit(socket.id, content);
   });
 
@@ -319,6 +403,7 @@ io.on("connection", (socket) => {
   socket.on("horsSujet:submitDrawing", ({ content }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || !(room.engine instanceof HorsSujetEngine)) return;
+    if (!isValidDrawing(content)) return;
     room.engine.submitDrawing(socket.id, content);
   });
 

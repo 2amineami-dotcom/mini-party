@@ -1,0 +1,14 @@
+{
+  "name": "mimi-party-games",
+  "version": "1.0.0",
+  "description": "Site de jeux de soirée multijoueur : Téléphone Dessiné (style Gartic Phone) et Undercover",
+  "type": "module",
+  "scripts": {
+    "dev": "node server/index.js",
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

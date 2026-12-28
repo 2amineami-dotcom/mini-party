@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MimiParty — Téléphone Dessiné & Undercover</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand" id="brandHome" title="Retour à l'accueil">
+      <span class="brand-logo">🎨</span>
+      <span class="brand-name">Mimi<span class="accent">Party</span></span>
+    </div>
+    <div class="topbar-right" id="topbarInfo"></div>
+  </header>
+
+  <main class="app-container">
+    <!-- Toast notifications -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- VUE 1 : ACCUEIL -->
+    <section id="viewHome" class="view active">
+      <div class="hero">
+        <span class="hero-badge">✨ 3 Jeux de Soirée • Multijoueur & Local</span>
+        <h1>Dessine, bluffe et rigole entre amis !</h1>
+        <p class="hero-sub">
+          Joue gratuitement dans ton navigateur au <strong>Téléphone Dessiné</strong> (style Gartic Phone),
+          à <strong>Undercover</strong> et à <strong>Hors Sujet</strong>, en ligne avec un code de salon ou sur un seul écran.
+        </p>
+      </div>
+
+      <div class="home-grid">
+        <!-- Profil joueur -->
+        <div class="card profile-card">
+          <h2>👤 Ton profil</h2>
+          <div class="avatar-preview-row">
+            <div class="avatar-big" id="selectedAvatarDisplay">🦊</div>
+            <div class="input-group flex-1">
+              <label for="playerNameInput">Ton pseudo</label>
+              <input id="playerNameInput" type="text" maxlength="18" placeholder="Ex : Mimi, Léo..." />
+            </div>
+          </div>
+          <div class="avatar-grid" id="avatarGrid"></div>
+
+          <div class="divider"><span>ou rejoindre un salon</span></div>
+
+          <form id="joinRoomForm" class="join-row">
+            <input id="roomCodeInput" type="text" maxlength="4" placeholder="CODE (ex: ABCD)" class="code-input" />
+            <button type="submit" class="btn btn-secondary">Rejoindre</button>
+          </form>
+        </div>
+
+        <!-- Cartes de jeux -->
+        <div class="games-col">
+          <div class="card game-card game-gartic">
+            <div class="game-card-header">
+              <div class="game-icon">🖍️</div>
+              <div>
+                <span class="pill pill-pink">Style Gartic Phone</span>
+                <h3>Téléphone Dessiné</h3>
+              </div>
+            </div>
+            <p>
+              Écris une phrase absurde, passe-la à ton voisin qui doit la dessiner, puis le suivant devine ce que c'est…
+              Découvrez ensuite tout l'album et explosez de rire !
+            </p>
+            <div class="game-meta">
+              <span>👥 2 à 12 joueurs (ou avec Bots)</span>
+              <span>🎨 Pinceau, pot de peinture, gomme</span>
+            </div>
+            <div class="game-actions">
+              <button class="btn btn-primary btn-lg" id="btnCreateGartic">Créer un salon Téléphone Dessiné</button>
+            </div>
+          </div>
+
+          <div class="card game-card game-undercover">
+            <div class="game-card-header">
+              <div class="game-icon">🕵️</div>
+              <div>
+                <span class="pill pill-cyan">Jeu d'espionnage</span>
+                <h3>Undercover</h3>
+              </div>
+            </div>
+            <p>
+              Tout le monde reçoit un mot secret… sauf l'<strong>Undercover</strong> qui a un mot presque identique,
+              et <strong>Mr. White</strong> qui n'a rien du tout ! Donne des indices subtils et vote pour démasquer l'imposteur.
+            </p>
+            <div class="game-meta">
+              <span>👥 3 à 12 joueurs</span>
+              <span>🤫 Civils vs Undercover vs Mr. White</span>
+            </div>
+            <div class="game-actions">
+              <button class="btn btn-cyan btn-lg" id="btnCreateUndercover">Salon en ligne</button>
+              <button class="btn btn-outline btn-lg" id="btnStartLocalUndercover">📱 Mode Local (1 écran)</button>
+            </div>
+          </div>
+
+          <div class="card game-card game-horssujet">
+            <div class="game-card-header">
+              <div class="game-icon">🎭</div>
+              <div>
+                <span class="pill pill-purple">Dessin & Imposteur</span>
+                <h3>Hors Sujet</h3>
+              </div>
+            </div>
+            <p>
+              Tout le monde reçoit le <strong>même sujet secret</strong> (ex : <em>L'école</em>) et dessine quelque chose en rapport…
+              sauf <strong>un imposteur</strong> qui ne reçoit rien ! Révélez tous les dessins, votez pour le démasquer, puis il tente de deviner le sujet parmi une liste !
+            </p>
+            <div class="game-meta">
+              <span>👥 3 à 12 joueurs (ou avec Bots)</span>
+              <span>🎨 Galerie des dessins + Votes + Choix du sujet</span>
+            </div>
+            <div class="game-actions">
+              <button class="btn btn-purple btn-lg" id="btnCreateHorsSujet">Créer un salon Hors Sujet</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VUE 2 : LOBBY MULTIJOUEUR -->
+    <section id="viewLobby" class="view">
+      <div class="lobby-layout">
+        <div class="lobby-main">
+          <div class="card lobby-header-card">
+            <div>
+              <span class="muted-label">CODE DU SALON</span>
+              <div class="room-code-display">
+                <span id="lobbyCode">----</span>
+                <button class="btn btn-sm btn-secondary" id="btnCopyLink">📋 Copier le lien</button>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-danger-ghost" id="btnLeaveRoom">Quitter</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <h3>🎮 Choisir le jeu</h3>
+              <span id="hostBadgeInfo" class="muted-small"></span>
+            </div>
+            <div class="game-switcher game-switcher-3">
+              <button class="switch-card" id="switchGartic" data-game="gartic">
+                <span class="switch-icon">🖍️</span>
+                <div>
+                  <strong>Téléphone Dessiné</strong>
+                  <small>Dessin & devinettes en chaîne</small>
+                </div>
+              </button>
+              <button class="switch-card" id="switchUndercover" data-game="undercover">
+                <span class="switch-icon">🕵️</span>
+                <div>
+                  <strong>Undercover</strong>
+                  <small>Mots secrets, bluff & votes</small>
+                </div>
+              </button>
+              <button class="switch-card" id="switchHorsSujet" data-game="hors_sujet">
+                <span class="switch-icon">🎭</span>
+                <div>
+                  <strong>Hors Sujet</strong>
+                  <small>Dessin commun + 1 imposteur</small>
+                </div>
+              </button>
+            </div>
+
+            <!-- Options Téléphone Dessiné -->
+            <div id="settingsGartic" class="settings-box">
+              <div class="setting-item">
+                <label for="garticWriteTime">⏱️ Temps d'écriture</label>
+                <select id="garticWriteTime">
+                  <option value="30">30 secondes</option>
+                  <option value="45" selected>45 secondes</option>
+                  <option value="60">60 secondes</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="garticDrawTime">🎨 Temps de dessin</label>
+                <select id="garticDrawTime">
+                  <option value="60">60 secondes</option>
+                  <option value="75" selected>75 secondes</option>
+                  <option value="90">90 secondes</option>
+                  <option value="120">2 minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Options Undercover -->
+            <div id="settingsUndercover" class="settings-box hidden">
+              <div class="setting-item">
+                <label for="ucCount">🕵️ Nombre d'Undercover</label>
+                <select id="ucCount">
+                  <option value="1" selected>1 Undercover</option>
+                  <option value="2">2 Undercovers (5+ joueurs)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="ucMrWhite">👻 Inclure Mr. White</label>
+                <select id="ucMrWhite">
+                  <option value="1" selected>Oui (4+ joueurs)</option>
+                  <option value="0">Non</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Options Hors Sujet -->
+            <div id="settingsHorsSujet" class="settings-box hidden">
+              <div class="setting-item">
+                <label for="hsDrawTime">🎨 Temps de dessin</label>
+                <select id="hsDrawTime">
+                  <option value="45">45 secondes</option>
+                  <option value="60">60 secondes</option>
+                  <option value="75" selected>75 secondes</option>
+                  <option value="90">90 secondes</option>
+                  <option value="120">2 minutes</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <h3>👥 Joueurs (<span id="lobbyPlayerCount">0</span>)</h3>
+              <button class="btn btn-sm btn-secondary" id="btnAddBot">🤖 + Ajouter un Bot</button>
+            </div>
+            <div class="players-grid" id="lobbyPlayersList"></div>
+
+            <div class="lobby-start-bar">
+              <button class="btn btn-primary btn-xl full-width" id="btnStartGame">🚀 Lancer la partie !</button>
+              <p id="waitingHostMsg" class="muted-center hidden">En attente que l'hôte lance la partie…</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat latéral -->
+        <aside class="card chat-panel">
+          <h3>💬 Chat du salon</h3>
+          <div class="chat-messages" id="lobbyChatMessages"></div>
+          <form class="chat-form" id="lobbyChatForm">
+            <input type="text" id="lobbyChatInput" placeholder="Écris un message…" maxlength="160" autocomplete="off" />
+            <button type="submit" class="btn btn-sm btn-primary">Envoyer</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VUE 3 : JEU TÉLÉPHONE DESSINÉ (GARTIC PHONE) -->
+    <section id="viewGartic" class="view">
+      <div class="game-top-bar card">
+        <div class="game-top-left">
+          <span class="pill pill-pink" id="garticRoundBadge">Manche 1/4</span>
+          <span class="status-text" id="garticStatusText">Écris une phrase drôle !</span>
+        </div>
+        <div class="game-top-right">
+          <div class="timer-pill" id="garticTimer">⏱️ --s</div>
+          <span class="progress-pill" id="garticProgress">0/0 prêts</span>
+          <button class="btn btn-sm btn-danger-ghost hidden" id="btnGarticBackLobby">Lobby</button>
+        </div>
+      </div>
+
+      <!-- Phase Écrire / Deviner -->
+      <div id="garticWritePhase" class="card gartic-center-card hidden">
+        <div id="garticDrawingToGuessWrap" class="guess-preview hidden">
+          <p class="muted-label">QU'EST-CE QUE C'EST QUE CE DESSIN ?!</p>
+          <img id="garticDrawingToGuess" alt="Dessin à deviner" />
+        </div>
+        <h2 id="garticWriteTitle">✍️ Invente une phrase drôle à faire dessiner !</h2>
+        <div class="prompt-input-row">
+          <input type="text" id="garticTextInput" maxlength="120" placeholder="Ex : Un chat astronaute qui mange une pizza..." autocomplete="off" />
+          <button type="button" class="btn btn-secondary" id="btnRandomPrompt" title="Idée aléatoire">🎲 Idée</button>
+        </div>
+        <button class="btn btn-primary btn-lg" id="btnSubmitText">✅ Valider ma phrase</button>
+      </div>
+
+      <!-- Phase Dessiner -->
+      <div id="garticDrawPhase" class="card gartic-draw-card hidden">
+        <div class="draw-prompt-banner">
+          <span class="muted-label">DESSINE CETTE PHRASE :</span>
+          <strong id="garticPromptToDraw">...</strong>
+        </div>
+
+        <div class="canvas-workspace">
+          <div class="draw-toolbar">
+            <div class="tool-group">
+              <button class="tool-btn active" data-tool="brush" title="Pinceau">🖌️</button>
+              <button class="tool-btn" data-tool="fill" title="Pot de peinture">🪣</button>
+              <button class="tool-btn" data-tool="eraser" title="Gomme">🧽</button>
+            </div>
+            <div class="tool-group">
+              <button class="size-btn" data-size="4" title="Fin"><span style="width:6px;height:6px"></span></button>
+              <button class="size-btn active" data-size="10" title="Moyen"><span style="width:12px;height:12px"></span></button>
+              <button class="size-btn" data-size="22" title="Épais"><span style="width:18px;height:18px"></span></button>
+              <button class="size-btn" data-size="38" title="Géant"><span style="width:24px;height:24px"></span></button>
+            </div>
+            <div class="color-palette" id="colorPalette"></div>
+            <div class="tool-group">
+              <button class="tool-btn" id="btnUndo" title="Annuler">↩️</button>
+              <button class="tool-btn" id="btnClearCanvas" title="Tout effacer">🗑️</button>
+            </div>
+          </div>
+
+          <div class="canvas-frame">
+            <canvas id="drawCanvas" width="800" height="500"></canvas>
+          </div>
+        </div>
+
+        <div class="draw-footer">
+          <button class="btn btn-primary btn-lg" id="btnSubmitDrawing">✅ Terminer mon dessin</button>
+        </div>
+      </div>
+
+      <!-- Attente des autres joueurs -->
+      <div id="garticWaitingPhase" class="card gartic-center-card hidden">
+        <div class="spinner-emoji">⏳</div>
+        <h2>C'est envoyé !</h2>
+        <p class="muted-center" id="garticWaitingSub">En attente des autres artistes…</p>
+      </div>
+
+      <!-- Phase Révélation (Album) -->
+      <div id="garticRevealPhase" class="reveal-layout hidden">
+        <aside class="card reveal-sidebar">
+          <h3>📚 Albums</h3>
+          <div id="revealBooksList" class="books-list"></div>
+          <button class="btn btn-primary full-width hidden" id="btnGarticPlayAgain">🔄 Retour au salon</button>
+        </aside>
+
+        <div class="card reveal-stage">
+          <div class="reveal-stage-header">
+            <h2 id="revealBookTitle">Album de ...</h2>
+            <button class="btn btn-primary" id="btnNextReveal">Suivant ➡️</button>
+          </div>
+          <div id="revealTimeline" class="reveal-timeline"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VUE 4 : JEU UNDERCOVER (MULTIJOUEUR) -->
+    <section id="viewUndercover" class="view">
+      <div class="uc-layout">
+        <div class="uc-main">
+          <div class="card game-top-bar">
+            <div class="game-top-left">
+              <span class="pill pill-cyan" id="ucRoundBadge">Tour 1</span>
+              <span class="status-text" id="ucPhaseText">Découvre ton mot secret</span>
+            </div>
+            <div class="game-top-right">
+              <button class="btn btn-sm btn-secondary" id="btnToggleMyWord">👁️ Mon mot</button>
+              <button class="btn btn-sm btn-danger-ghost hidden" id="btnUcBackLobby">Lobby</button>
+            </div>
+          </div>
+
+          <!-- Carte secrète du joueur -->
+          <div id="ucSecretBanner" class="card secret-word-card hidden">
+            <span class="muted-label">TON MOT SECRET (NE LE DIS PAS !)</span>
+            <div class="secret-word-value" id="ucMyWordDisplay">...</div>
+            <p class="muted-small" id="ucMyWordHint"></p>
+          </div>
+
+          <!-- Phase 1 : Découverte du mot -->
+          <div id="ucRevealPhase" class="card uc-center-card hidden">
+            <div class="big-emoji">🤫</div>
+            <h2>Mémorise ton mot secret !</h2>
+            <div class="secret-word-big" id="ucRevealWordValue">...</div>
+            <p id="ucRevealWordDesc" class="muted-center"></p>
+            <button class="btn btn-cyan btn-lg" id="btnConfirmWord">✅ J'ai vu mon mot</button>
+            <p class="muted-small" id="ucSeenProgress"></p>
+          </div>
+
+          <!-- Phase 2 : Tour des indices -->
+          <div id="ucCluesPhase" class="card hidden">
+            <div class="card-title-row">
+              <h3>🗣️ Tour des indices</h3>
+              <span id="ucTurnIndicator" class="pill pill-pink">...</span>
+            </div>
+            <div id="ucClueInputBox" class="clue-form-box hidden">
+              <p><strong>C'est ton tour !</strong> Donne un mot ou un court indice sans dire ton mot secret :</p>
+              <form id="ucClueForm" class="join-row">
+                <input type="text" id="ucClueInput" maxlength="40" placeholder="Ton indice..." autocomplete="off" />
+                <button type="submit" class="btn btn-cyan">Envoyer</button>
+              </form>
+            </div>
+            <div id="ucCluesBoard" class="clues-board"></div>
+          </div>
+
+          <!-- Phase 3 : Vote -->
+          <div id="ucVotePhase" class="card hidden">
+            <h3>🗳️ Débattez et votez pour éliminer l'imposteur !</h3>
+            <p class="muted-small">Clique sur le joueur que tu soupçonnes d'être Undercover ou Mr. White.</p>
+            <div id="ucVoteGrid" class="vote-grid"></div>
+          </div>
+
+          <!-- Phase 4 : Résultat d'élimination -->
+          <div id="ucEliminationPhase" class="card uc-center-card hidden">
+            <div class="big-emoji" id="ucElimEmoji">⚖️</div>
+            <h2 id="ucElimTitle">...</h2>
+            <p id="ucElimSubtitle" class="muted-center"></p>
+            <button class="btn btn-cyan btn-lg hidden" id="btnUcNextRound">Tour suivant ➡️</button>
+          </div>
+
+          <!-- Phase 5 : Dernière chance de Mr. White -->
+          <div id="ucMrWhitePhase" class="card uc-center-card hidden">
+            <div class="big-emoji">👻</div>
+            <h2>Mr. White a été démasqué !</h2>
+            <p class="muted-center" id="ucMrWhiteDesc">Il a une dernière chance : s'il devine le mot des Civils, il gagne !</p>
+            <form id="ucMrWhiteForm" class="join-row hidden">
+              <input type="text" id="ucMrWhiteInput" placeholder="Devine le mot des Civils..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary">Tenter ma chance</button>
+            </form>
+          </div>
+
+          <!-- Phase 6 : Fin de partie -->
+          <div id="ucGameOverPhase" class="card uc-center-card hidden">
+            <div class="big-emoji">🏆</div>
+            <h2 id="ucWinnerTitle">Victoire !</h2>
+            <p id="ucWinnerReason" class="muted-center"></p>
+            <div class="words-reveal-box" id="ucWordsReveal"></div>
+            <div class="roles-reveal-list" id="ucRolesReveal"></div>
+            <button class="btn btn-primary btn-lg hidden" id="btnUcPlayAgain">🔄 Retour au salon</button>
+          </div>
+
+          <!-- Liste des joueurs vivants / éliminés -->
+          <div class="card">
+            <h3>👥 Joueurs autour de la table</h3>
+            <div id="ucPlayersStrip" class="players-grid"></div>
+          </div>
+        </div>
+
+        <!-- Chat de débat Undercover -->
+        <aside class="card chat-panel">
+          <h3>💬 Débat & Suspects</h3>
+          <div class="chat-messages" id="ucChatMessages"></div>
+          <form class="chat-form" id="ucChatForm">
+            <input type="text" id="ucChatInput" placeholder="Qui est suspect ?" maxlength="160" autocomplete="off" />
+            <button type="submit" class="btn btn-sm btn-cyan">Envoyer</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VUE 5 : UNDERCOVER LOCAL (1 SEUL ÉCRAN / PASSE LE TÉLÉPHONE) -->
+    <section id="viewLocalUndercover" class="view">
+      <div class="card local-uc-card">
+        <div class="card-title-row">
+          <h2>📱 Undercover — Mode Local (1 écran)</h2>
+          <button class="btn btn-sm btn-danger-ghost" id="btnExitLocalUc">Retour accueil</button>
+        </div>
+        <div id="localUcRoot"></div>
+      </div>
+    </section>
+
+    <!-- VUE 6 : JEU HORS SUJET (DESSIN + IMPOSTEUR + GALERIE + CHAT) -->
+    <section id="viewHorsSujet" class="view">
+      <div class="game-top-bar card">
+        <div class="game-top-left">
+          <span class="pill pill-purple">🎭 Hors Sujet</span>
+          <span class="status-text" id="hsStatusText">Dessine quelque chose en rapport avec le sujet !</span>
+        </div>
+        <div class="game-top-right">
+          <div class="timer-pill" id="hsTimer">⏱️ --s</div>
+          <span class="progress-pill" id="hsProgress">0/0 prêts</span>
+          <button class="btn btn-sm btn-danger-ghost hidden" id="btnHsBackLobby">Lobby</button>
+        </div>
+      </div>
+
+      <!-- Phase 1 : Dessin -->
+      <div id="hsDrawPhase" class="card gartic-draw-card hidden">
+        <div id="hsPromptBanner" class="draw-prompt-banner hs-banner">
+          <span class="muted-label" id="hsPromptLabel">TON SUJET SECRET :</span>
+          <strong id="hsSubjectText">...</strong>
+          <p class="muted-small" id="hsPromptHint" style="margin:6px 0 0;"></p>
+        </div>
+
+        <div class="canvas-workspace">
+          <div class="draw-toolbar" id="hsToolbar">
+            <div class="tool-group">
+              <button class="tool-btn active" data-tool="brush" title="Pinceau">🖌️</button>
+              <button class="tool-btn" data-tool="fill" title="Pot de peinture">🪣</button>
+              <button class="tool-btn" data-tool="eraser" title="Gomme">🧽</button>
+            </div>
+            <div class="tool-group">
+              <button class="size-btn" data-size="4" title="Fin"><span style="width:6px;height:6px"></span></button>
+              <button class="size-btn active" data-size="10" title="Moyen"><span style="width:12px;height:12px"></span></button>
+              <button class="size-btn" data-size="22" title="Épais"><span style="width:18px;height:18px"></span></button>
+              <button class="size-btn" data-size="38" title="Géant"><span style="width:24px;height:24px"></span></button>
+            </div>
+            <div class="color-palette" id="hsColorPalette"></div>
+            <div class="tool-group">
+              <button class="tool-btn" id="btnHsUndo" title="Annuler">↩️</button>
+              <button class="tool-btn" id="btnHsClearCanvas" title="Tout effacer">🗑️</button>
+            </div>
+          </div>
+
+          <div class="canvas-frame">
+            <canvas id="hsDrawCanvas" width="800" height="500"></canvas>
+          </div>
+        </div>
+
+        <div class="draw-footer">
+          <button class="btn btn-purple btn-lg" id="btnHsSubmitDrawing">✅ Terminer mon dessin</button>
+        </div>
+      </div>
+
+      <!-- Attente des autres dessinateurs -->
+      <div id="hsWaitingPhase" class="card gartic-center-card hidden">
+        <div class="spinner-emoji">🎨</div>
+        <h2>Dessin envoyé !</h2>
+        <p class="muted-center" id="hsWaitingSub">En attente que tous les artistes terminent…</p>
+      </div>
+
+      <!-- Phase 2, 3, 4 : Galerie des dessins + Panneau de Vote + Choix du sujet + Fin -->
+      <div id="hsGalleryLayout" class="uc-layout hidden">
+        <div class="uc-main">
+          <!-- Bannière Choix du sujet par l'Imposteur -->
+          <div id="hsImposterGuessCard" class="card uc-center-card hidden">
+            <div class="big-emoji">🎭</div>
+            <h2 id="hsImposterCaughtTitle">L'imposteur a été démasqué !</h2>
+            <p class="muted-center" id="hsImposterGuessDesc">Le sujet reste secret ! L'imposteur doit choisir le bon sujet parmi ces propositions en observant les dessins :</p>
+            <div id="hsSubjectChoices" class="hs-choices-grid"></div>
+          </div>
+
+          <!-- Bannière Fin de partie -->
+          <div id="hsGameOverCard" class="card uc-center-card hidden">
+            <div class="big-emoji">🏆</div>
+            <h2 id="hsWinnerTitle">Victoire !</h2>
+            <p class="muted-center" id="hsWinnerReason"></p>
+            <div class="words-reveal-box">
+              <div class="word-pill-card">
+                <span class="muted-label">LE SUJET SECRET ÉTAIT</span>
+                <strong style="color:var(--yellow)" id="hsSubjectReveal">...</strong>
+              </div>
+            </div>
+            <button class="btn btn-purple btn-lg hidden" id="btnHsPlayAgain">🔄 Retour au salon</button>
+          </div>
+
+          <!-- Galerie des dessins -->
+          <div class="card">
+            <div class="card-title-row">
+              <h3>🖼️ Galerie des dessins</h3>
+              <span class="muted-small" id="hsGalleryHint">Observe bien tous les dessins pour repérer l'imposteur !</span>
+            </div>
+            <div id="hsDrawingsGallery" class="hs-gallery-grid"></div>
+          </div>
+        </div>
+
+        <!-- Panneau de Vote (remplace le chat) -->
+        <aside class="card hs-vote-panel">
+          <div class="card-title-row">
+            <h3>🗳️ Voter l'imposteur</h3>
+            <span class="pill pill-purple" id="hsVoteCountPill">0/0</span>
+          </div>
+          <p class="muted-small" id="hsVotePanelHint" style="margin:0 0 12px;">
+            Clique sur le joueur dont le dessin te semble Hors Sujet !
+          </p>
+          <div class="hs-vote-list" id="hsVoteList"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

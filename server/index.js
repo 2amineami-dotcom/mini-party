@@ -1,0 +1,359 @@
+import express from "express";
+import { createServer } from "http";
+import { Server } from "socket.io";
+import path from "path";
+import os from "os";
+import { fileURLToPath } from "url";
+import { GarticEngine } from "./garticEngine.js";
+import { UndercoverEngine } from "./undercoverEngine.js";
+import { HorsSujetEngine } from "./horsSujetEngine.js";
+import { BOT_NAMES, GARTIC_PROMPTS, pickRandom } from "./words.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer, {
+  maxHttpBufferSize: 5e6 // 5MB pour les dessins canvas en PNG/WebP
+});
+
+app.use(express.static(path.join(__dirname, "..", "public")));
+
+const AVATARS = ["🦊", "🐱", "🐸", "🐼", "🦄", "🐙", "🦁", "🐵", "🐧", "🦖", "🐝", "🦉", "👾", "🤖", "👻", "🧙"];
+
+const rooms = new Map();
+
+function generateRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let code = "";
+  do {
+    code = "";
+    for (let i = 0; i < 4; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+  } while (rooms.has(code));
+  return code;
+}
+
+function broadcastRoom(room) {
+  for (const player of room.players) {
+    if (player.isBot) continue;
+    const socket = io.sockets.sockets.get(player.id);
+    if (!socket) continue;
+
+    socket.emit("room:state", {
+      code: room.code,
+      hostId: room.hostId,
+      selectedGame: room.selectedGame,
+      inGame: Boolean(room.engine),
+      players: room.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        isBot: p.isBot,
+        isHost: p.id === room.hostId
+      })),
+      chat: room.chat.slice(-40),
+      game: room.engine ? room.engine.getStateForPlayer(player.id) : null
+    });
+  }
+}
+
+function leaveCurrentRoom(socket) {
+  const code = socket.data.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  socket.leave(code);
+  socket.data.roomCode = null;
+  if (!room) return;
+
+  room.players = room.players.filter((p) => p.id !== socket.id);
+  const humanPlayers = room.players.filter((p) => !p.isBot);
+
+  if (humanPlayers.length === 0) {
+    room.engine?.destroy();
+    rooms.delete(code);
+    return;
+  }
+
+  if (room.hostId === socket.id) {
+    room.hostId = humanPlayers[0].id;
+  }
+
+  // Si un joueur quitte en pleine partie, on remet au lobby proprement si moins de 2 joueurs
+  if (room.engine && room.players.length < 2) {
+    room.engine.destroy();
+    room.engine = null;
+    room.chat.push({
+      id: Date.now(),
+      system: true,
+      text: "Partie interrompue : pas assez de joueurs."
+    });
+  }
+
+  broadcastRoom(room);
+}
+
+io.on("connection", (socket) => {
+  socket.on("room:create", ({ name, avatar, game }, cb) => {
+    leaveCurrentRoom(socket);
+    const code = generateRoomCode();
+    const cleanName = String(name || "Joueur").trim().slice(0, 18) || "Joueur";
+    const chosenAvatar = AVATARS.includes(avatar) ? avatar : pickRandom(AVATARS);
+    const selectedGame = ["gartic", "undercover", "hors_sujet"].includes(game) ? game : "gartic";
+
+    const room = {
+      code,
+      hostId: socket.id,
+      selectedGame,
+      players: [
+        {
+          id: socket.id,
+          name: cleanName,
+          avatar: chosenAvatar,
+          isBot: false
+        }
+      ],
+      chat: [
+        {
+          id: Date.now(),
+          system: true,
+          text: `${cleanName} a créé le salon ${code} !`
+        }
+      ],
+      engine: null
+    };
+
+    rooms.set(code, room);
+    socket.join(code);
+    socket.data.roomCode = code;
+    broadcastRoom(room);
+    cb?.({ ok: true, code });
+  });
+
+  socket.on("room:join", ({ code, name, avatar }, cb) => {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    const room = rooms.get(cleanCode);
+    if (!room) {
+      return cb?.({ ok: false, error: "Salon introuvable. Vérifie le code à 4 lettres !" });
+    }
+    if (room.engine) {
+      return cb?.({ ok: false, error: "Une partie est déjà en cours dans ce salon." });
+    }
+    if (room.players.length >= 12) {
+      return cb?.({ ok: false, error: "Le salon est complet (12 joueurs max)." });
+    }
+
+    leaveCurrentRoom(socket);
+    const cleanName = String(name || "Joueur").trim().slice(0, 18) || "Joueur";
+    const chosenAvatar = AVATARS.includes(avatar) ? avatar : pickRandom(AVATARS);
+
+    room.players.push({
+      id: socket.id,
+      name: cleanName,
+      avatar: chosenAvatar,
+      isBot: false
+    });
+    room.chat.push({
+      id: Date.now(),
+      system: true,
+      text: `${cleanName} a rejoint le salon !`
+    });
+
+    socket.join(cleanCode);
+    socket.data.roomCode = cleanCode;
+    broadcastRoom(room);
+    cb?.({ ok: true, code: cleanCode });
+  });
+
+  socket.on("room:leave", () => {
+    leaveCurrentRoom(socket);
+  });
+
+  socket.on("room:selectGame", ({ game }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || room.engine) return;
+    if (["gartic", "undercover", "hors_sujet"].includes(game)) {
+      room.selectedGame = game;
+      broadcastRoom(room);
+    }
+  });
+
+  socket.on("room:addBot", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || room.engine) return;
+    if (room.players.length >= 10) return;
+
+    const usedNames = new Set(room.players.map((p) => p.name));
+    const botName = BOT_NAMES.find((n) => !usedNames.has(n)) || `Bot ${room.players.length + 1}`;
+    room.players.push({
+      id: "bot-" + Math.random().toString(36).slice(2, 9),
+      name: botName,
+      avatar: "🤖",
+      isBot: true
+    });
+    broadcastRoom(room);
+  });
+
+  socket.on("room:removeBot", ({ botId }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || room.engine) return;
+    room.players = room.players.filter((p) => !(p.id === botId && p.isBot));
+    broadcastRoom(room);
+  });
+
+  socket.on("room:chat", ({ text }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room) return;
+    const player = room.players.find((p) => p.id === socket.id);
+    if (!player) return;
+    const cleaned = String(text || "").trim().slice(0, 160);
+    if (!cleaned) return;
+
+    room.chat.push({
+      id: Date.now() + Math.random(),
+      authorName: player.name,
+      authorAvatar: player.avatar,
+      text: cleaned
+    });
+    broadcastRoom(room);
+  });
+
+  socket.on("game:start", ({ settings } = {}, cb) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id) return;
+
+    const minPlayers = room.selectedGame === "gartic" ? 2 : 3;
+    if (room.players.length < minPlayers) {
+      const gameLabel =
+        room.selectedGame === "undercover"
+          ? "Undercover"
+          : room.selectedGame === "hors_sujet"
+          ? "Hors Sujet"
+          : "Téléphone Dessiné";
+      return cb?.({
+        ok: false,
+        error: `Il faut au moins ${minPlayers} joueurs pour lancer ${gameLabel} (ajoute des bots ou invite des amis !).`
+      });
+    }
+
+    room.engine?.destroy();
+    const triggerBroadcast = () => broadcastRoom(room);
+
+    if (room.selectedGame === "gartic") {
+      room.engine = new GarticEngine(room, triggerBroadcast);
+    } else if (room.selectedGame === "undercover") {
+      room.engine = new UndercoverEngine(room, triggerBroadcast);
+    } else {
+      room.engine = new HorsSujetEngine(room, triggerBroadcast);
+    }
+
+    room.engine.start(settings);
+    cb?.({ ok: true });
+  });
+
+  socket.on("game:returnToLobby", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id) return;
+    room.engine?.destroy();
+    room.engine = null;
+    broadcastRoom(room);
+  });
+
+  // --- Actions Téléphone Dessiné (Gartic Phone) ---
+  socket.on("gartic:randomPrompt", (cb) => {
+    cb?.(pickRandom(GARTIC_PROMPTS));
+  });
+
+  socket.on("gartic:submit", ({ content }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof GarticEngine)) return;
+    room.engine.submit(socket.id, content);
+  });
+
+  socket.on("gartic:nextReveal", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || !(room.engine instanceof GarticEngine)) return;
+    room.engine.nextReveal();
+  });
+
+  socket.on("gartic:selectBook", ({ bookIndex }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || !(room.engine instanceof GarticEngine)) return;
+    room.engine.selectBook(bookIndex);
+  });
+
+  // --- Actions Undercover ---
+  socket.on("undercover:confirmWord", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof UndercoverEngine)) return;
+    room.engine.confirmWord(socket.id);
+  });
+
+  socket.on("undercover:submitClue", ({ text }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof UndercoverEngine)) return;
+    room.engine.submitClue(socket.id, text);
+  });
+
+  socket.on("undercover:vote", ({ targetId }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof UndercoverEngine)) return;
+    room.engine.submitVote(socket.id, targetId);
+  });
+
+  socket.on("undercover:mrWhiteGuess", ({ guess }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof UndercoverEngine)) return;
+    room.engine.submitMrWhiteGuess(socket.id, guess);
+  });
+
+  socket.on("undercover:nextRound", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || !(room.engine instanceof UndercoverEngine)) return;
+    room.engine.nextRound();
+  });
+
+  // --- Actions Hors Sujet ---
+  socket.on("horsSujet:submitDrawing", ({ content }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof HorsSujetEngine)) return;
+    room.engine.submitDrawing(socket.id, content);
+  });
+
+  socket.on("horsSujet:vote", ({ targetId }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof HorsSujetEngine)) return;
+    room.engine.submitVote(socket.id, targetId);
+  });
+
+  socket.on("horsSujet:imposterGuess", ({ guess }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof HorsSujetEngine)) return;
+    room.engine.submitImposterGuess(socket.id, guess);
+  });
+
+  socket.on("disconnect", () => {
+    leaveCurrentRoom(socket);
+  });
+});
+
+// Route API simple pour le mode Undercover Local (1 seul appareil)
+app.get("/api/undercover-words", (_req, res) => {
+  import("./words.js").then(({ UNDERCOVER_PAIRS }) => {
+    res.json({ pairs: UNDERCOVER_PAIRS });
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`🎮 Mimi Party Games lancé sur http://localhost:${PORT}`);
+  for (const ifaces of Object.values(os.networkInterfaces())) {
+    for (const info of ifaces || []) {
+      if (info.family === "IPv4" && !info.internal) {
+        console.log(`📱 Accès téléphone (même Wi-Fi) : http://${info.address}:${PORT}`);
+      }
+    }
+  }
+});

@@ -1,22 +1,31 @@
 import { HORS_SUJET_TOPICS, pickRandom, normalizeWord } from "./words.js";
 
-function generateBotCanvasSvg(label, isImposter) {
-  const palette = ["#ff6b6b", "#4ecdc4", "#facc15", "#a855f7", "#3b82f6", "#22c55e"];
-  const c1 = pickRandom(palette);
-  const c2 = pickRandom(palette);
-  const safe = String(label || "???").slice(0, 18).replace(/[<>&"]/g, "");
-  const shapes = isImposter
-    ? `<circle cx="400" cy="240" r="95" fill="${c1}" opacity="0.35"/>
-       <rect x="290" y="180" width="220" height="120" rx="24" stroke="${c2}" stroke-width="10" fill="none"/>
-       <text x="400" y="250" font-family="sans-serif" font-size="38" font-weight="bold" fill="#222" text-anchor="middle">? ? ?</text>`
-    : `<rect x="180" y="130" width="440" height="240" rx="26" fill="${c1}" opacity="0.22"/>
-       <circle cx="310" cy="230" r="55" fill="${c2}" opacity="0.5"/>
-       <polygon points="480,175 550,295 410,295" fill="${c1}" opacity="0.65"/>
-       <text x="400" y="425" font-family="sans-serif" font-size="24" font-weight="bold" fill="#333" text-anchor="middle">Dessin Bot (${safe})</text>`;
+// Dessin mignon style croquis au crayon pour les Bots uniquement (jamais utilisé pour un humain)
+function generateBotSketchSvg(isImposter) {
+  const colors = ["#ff5c8a", "#2ec4b6", "#ff9f1c", "#7c3aed", "#3b82f6"];
+  const c = pickRandom(colors);
+  const svg = isImposter
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+        <rect width="800" height="500" fill="#fffdf7"/>
+        <path d="M 330 200 Q 400 120 470 200 Q 490 250 410 280 L 405 320" stroke="${c}" stroke-width="14" fill="none" stroke-linecap="round"/>
+        <circle cx="405" cy="365" r="10" fill="${c}"/>
+        <path d="M 220 390 Q 400 430 580 390" stroke="#94a3b8" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="12 10"/>
+      </svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+        <rect width="800" height="500" fill="#fffdf7"/>
+        <circle cx="400" cy="240" r="95" stroke="${c}" stroke-width="10" fill="none"/>
+        <circle cx="368" cy="220" r="10" fill="#1e293b"/>
+        <circle cx="432" cy="220" r="10" fill="#1e293b"/>
+        <path d="M 365 270 Q 400 305 435 270" stroke="#1e293b" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <path d="M 210 380 Q 400 340 590 380" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/>
+      </svg>`;
+  return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+}
 
+function generateBlankTimeoutSvg() {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
-    <rect width="800" height="500" fill="#ffffff"/>
-    ${shapes}
+    <rect width="800" height="500" fill="#fffdf7"/>
+    <text x="400" y="260" font-family="sans-serif" font-size="30" font-weight="bold" fill="#94a3b8" text-anchor="middle">Feuille blanche (temps écoulé)</text>
   </svg>`;
   return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
 }
@@ -25,9 +34,11 @@ export class HorsSujetEngine {
   constructor(room, broadcast) {
     this.room = room;
     this.broadcast = broadcast;
-    this.phase = "idle"; // draw | discuss | imposter_guess | game_over
+    // theme_reveal -> draw -> discuss -> imposter_guess -> game_over
+    this.phase = "idle";
     this.subject = "";
     this.imposterId = null;
+    this.readyForDraw = new Set();
     this.drawings = new Map(); // playerId -> dataUrl
     this.votes = new Map(); // voterId -> targetId
     this.endsAt = 0;
@@ -45,12 +56,13 @@ export class HorsSujetEngine {
   start(settings = {}) {
     this.clearTimer();
     this.settings = {
-      drawTime: Number(settings.drawTime) || 75
+      drawTime: Math.min(180, Math.max(30, Number(settings.drawTime) || 75))
     };
 
     const players = this.room.players;
     this.subject = pickRandom(HORS_SUJET_TOPICS);
     this.imposterId = pickRandom(players).id;
+    this.readyForDraw.clear();
     this.drawings.clear();
     this.votes.clear();
     this.voteResult = null;
@@ -59,36 +71,69 @@ export class HorsSujetEngine {
     this.imposterGuess = "";
     this.proposedSubjects = [];
 
-    this.phase = "draw";
-    this.endsAt = Date.now() + this.settings.drawTime * 1000;
+    // Phase 1 : Écran dédié de découverte du thème (différent de l'écran de dessin !)
+    this.phase = "theme_reveal";
+    const revealSeconds = 10;
+    this.endsAt = Date.now() + revealSeconds * 1000;
 
-    // Les bots dessinent automatiquement après un court délai
+    // Les bots sont immédiatement prêts
     players.forEach((p) => {
-      if (!p.isBot) return;
-      setTimeout(() => {
-        if (this.phase !== "draw") return;
-        const isImp = p.id === this.imposterId;
-        this.submitDrawing(p.id, generateBotCanvasSvg(isImp ? "Bluff" : this.subject, isImp));
-      }, 1400 + Math.random() * 1800);
+      if (p.isBot) this.readyForDraw.add(p.id);
     });
 
     this.timer = setTimeout(() => {
-      this.forceFinishDrawing();
-    }, this.settings.drawTime * 1000);
+      if (this.phase === "theme_reveal") {
+        this.startDrawPhase();
+      }
+    }, revealSeconds * 1000);
 
     this.broadcast();
   }
 
-  submitDrawing(playerId, dataUrl) {
+  confirmTheme(playerId) {
+    if (this.phase !== "theme_reveal") return;
+    if (!this.room.players.some((p) => p.id === playerId)) return;
+    this.readyForDraw.add(playerId);
+
+    if (this.readyForDraw.size >= this.room.players.length) {
+      this.startDrawPhase();
+    } else {
+      this.broadcast();
+    }
+  }
+
+  startDrawPhase() {
+    this.clearTimer();
+    this.phase = "draw";
+    this.endsAt = Date.now() + this.settings.drawTime * 1000;
+
+    // Les bots dessinent automatiquement après quelques secondes
+    this.room.players.forEach((p) => {
+      if (!p.isBot) return;
+      setTimeout(() => {
+        if (this.phase !== "draw") return;
+        const isImp = p.id === this.imposterId;
+        this.submitDrawing(p.id, generateBotSketchSvg(isImp), true);
+      }, 2000 + Math.random() * 2500);
+    });
+
+    // +3.5 secondes de marge côté serveur pour laisser l'auto-envoi des téléphones arriver sans jamais écraser un vrai dessin !
+    this.timer = setTimeout(() => {
+      this.forceFinishDrawing();
+    }, (this.settings.drawTime + 3.5) * 1000);
+
+    this.broadcast();
+  }
+
+  submitDrawing(playerId, dataUrl, isBotCall = false) {
     if (this.phase !== "draw") return;
     if (!this.room.players.some((p) => p.id === playerId)) return;
 
-    const finalImg =
-      typeof dataUrl === "string" && dataUrl.startsWith("data:image/")
-        ? dataUrl
-        : generateBotCanvasSvg("Dessin vide", false);
+    if (typeof dataUrl !== "string" || (!isBotCall && !dataUrl.startsWith("data:image/"))) {
+      return;
+    }
 
-    this.drawings.set(playerId, finalImg);
+    this.drawings.set(playerId, dataUrl);
 
     if (this.drawings.size >= this.room.players.length) {
       this.startDiscussPhase();
@@ -100,7 +145,7 @@ export class HorsSujetEngine {
   forceFinishDrawing() {
     this.room.players.forEach((p) => {
       if (!this.drawings.has(p.id)) {
-        this.drawings.set(p.id, generateBotCanvasSvg("Temps écoulé", false));
+        this.drawings.set(p.id, generateBlankTimeoutSvg());
       }
     });
     this.startDiscussPhase();
@@ -172,7 +217,7 @@ export class HorsSujetEngine {
     };
 
     if (caughtImposter) {
-      // L'imposteur est révélé, mais pas le sujet : on lui propose 6 sujets au choix !
+      // L'imposteur est révélé, mais pas le thème : 6 thèmes proposés au choix !
       const distractors = HORS_SUJET_TOPICS.filter((t) => t !== this.subject);
       for (let i = distractors.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -200,8 +245,8 @@ export class HorsSujetEngine {
       const impPlayer = this.room.players.find((p) => p.id === this.imposterId);
       this.winner = "imposter";
       this.winReason = accused
-        ? `Vous avez accusé ${accused.name} à tort ! L'imposteur était ${impPlayer?.name} !`
-        : `Égalité dans les votes ! ${impPlayer?.name} (l'imposteur) s'échappe !`;
+        ? `Vous avez accusé ${accused.name} à tort ! Le Crayon Fantôme était ${impPlayer?.name} !`
+        : `Égalité dans les votes ! ${impPlayer?.name} (le Crayon Fantôme) s'échappe !`;
       this.phase = "game_over";
       this.broadcast();
     }
@@ -216,7 +261,6 @@ export class HorsSujetEngine {
 
     const normGuess = normalizeWord(this.imposterGuess);
     const normSubject = normalizeWord(this.subject);
-    // Tolère l'article manquant (ex: "ecole" pour "L'école" ou "plage" pour "La plage")
     const strippedSubject = normSubject.replace(/^(l|le|la|les|un|une|des)\s+/, "");
     const strippedGuess = normGuess.replace(/^(l|le|la|les|un|une|des)\s+/, "");
 
@@ -228,10 +272,10 @@ export class HorsSujetEngine {
 
     if (isMatch) {
       this.winner = "imposter";
-      this.winReason = `${impPlayer?.name} a été démasqué, mais il a réussi à deviner le sujet ("${this.subject}") !`;
+      this.winReason = `${impPlayer?.name} a été démasqué, mais a trouvé le bon thème (« ${this.subject} ») !`;
     } else {
       this.winner = "artists";
-      this.winReason = `${impPlayer?.name} a été démasqué et n'a pas trouvé le sujet ("${this.imposterGuess || "rien"}") !`;
+      this.winReason = `${impPlayer?.name} a été démasqué et s'est trompé (« ${this.imposterGuess || "rien"} ») !`;
     }
 
     this.phase = "game_over";
@@ -240,7 +284,7 @@ export class HorsSujetEngine {
 
   getStateForPlayer(playerId) {
     const isImposter = playerId === this.imposterId;
-    const revealGallery = this.phase !== "draw";
+    const revealGallery = ["discuss", "imposter_guess", "game_over"].includes(this.phase);
 
     return {
       gameType: "hors_sujet",
@@ -250,10 +294,12 @@ export class HorsSujetEngine {
       me: {
         isImposter,
         subject: isImposter ? null : this.subject,
+        isReadyForDraw: this.readyForDraw.has(playerId),
         hasDrawn: this.drawings.has(playerId),
         hasVoted: this.votes.has(playerId),
         myVote: this.votes.get(playerId) || null
       },
+      readyCount: this.readyForDraw.size,
       drawnCount: this.drawings.size,
       votedCount: this.votes.size,
       totalPlayers: this.room.players.length,
@@ -265,9 +311,10 @@ export class HorsSujetEngine {
         hasDrawn: this.drawings.has(p.id),
         hasVoted: this.votes.has(p.id),
         drawing: revealGallery ? this.drawings.get(p.id) || null : null,
-        isImposter: this.phase === "game_over" || (this.phase === "imposter_guess" && p.id === this.imposterId)
-          ? p.id === this.imposterId
-          : null
+        isImposter:
+          this.phase === "game_over" || (this.phase === "imposter_guess" && p.id === this.imposterId)
+            ? p.id === this.imposterId
+            : null
       })),
       voteResult: this.voteResult,
       proposedSubjects:

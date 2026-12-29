@@ -24,7 +24,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// En-têtes de sécurité HTTP stricts
+// En-têtes de sécurité HTTP stricts (protection XSS, clickjacking, MIME sniffing, isolation)
 app.use((_req, res, next) => {
   res.setHeader(
     "Content-Security-Policy",
@@ -35,6 +35,7 @@ app.use((_req, res, next) => {
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data:",
       "connect-src 'self' ws: wss:",
+      "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'"
@@ -42,16 +43,30 @@ app.use((_req, res, next) => {
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Download-Options", "noopen");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   res.setHeader("Referrer-Policy", "no-referrer");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), interest-cohort=()"
+  );
   if (process.env.NODE_ENV === "production") {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
   }
   next();
 });
 
-// Rate limiter simple anti-spam par IP (max 180 requêtes HTTP / minute)
+// Rate limiter anti-spam par IP (avec nettoyage automatique de la mémoire)
 const httpHits = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of httpHits.entries()) {
+    if (now > entry.resetAt) httpHits.delete(ip);
+  }
+}, 120_000).unref();
+
 app.use((req, res, next) => {
   const ip = req.ip || "unknown";
   const now = Date.now();
@@ -61,7 +76,7 @@ app.use((req, res, next) => {
     httpHits.set(ip, entry);
   }
   entry.count += 1;
-  if (entry.count > 180) {
+  if (entry.count > 200) {
     return res.status(429).send("Trop de requêtes, réessaie dans un instant.");
   }
   next();
@@ -69,7 +84,9 @@ app.use((req, res, next) => {
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
-  maxHttpBufferSize: 2e6 // 2MB max pour les dessins canvas
+  maxHttpBufferSize: 3e6, // 3MB max pour les dessins canvas
+  pingTimeout: 30000,
+  pingInterval: 15000
 });
 
 app.use(express.static(path.join(__dirname, "..", "public")));
@@ -78,23 +95,40 @@ const AVATARS = ["🦊", "🐱", "🐸", "🐼", "🦄", "🐙", "🦁", "🐵",
 
 const rooms = new Map();
 const MAX_ROOMS = 200;
+const socketsPerIp = new Map();
+const MAX_SOCKETS_PER_IP = 15;
 
-// Anti-spam sur les événements Socket.IO (max 45 événements / 10 secondes par connexion)
+// Nettoyage strict des chaînes utilisateur (supprime balises HTML, caractères de contrôle et bidi)
+function sanitizeText(str, maxLen = 120) {
+  return String(str || "")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, "")
+    .replace(/[<>]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
+// Anti-spam sur les événements Socket.IO (max 60 événements / 10 secondes par connexion)
 function isRateLimited(socket) {
   const now = Date.now();
   if (!socket.data.rl || now > socket.data.rl.resetAt) {
     socket.data.rl = { count: 0, resetAt: now + 10_000 };
   }
   socket.data.rl.count += 1;
-  return socket.data.rl.count > 45;
+  return socket.data.rl.count > 60;
 }
 
+// Validation stricte par en-têtes binaires (magic bytes) : accepte uniquement PNG, JPEG ou WebP (jamais de SVG/HTML malveillant !)
 function isValidDrawing(dataUrl) {
-  return (
-    typeof dataUrl === "string" &&
-    dataUrl.length <= 1_800_000 &&
-    dataUrl.startsWith("data:image/png;base64,")
-  );
+  if (typeof dataUrl !== "string" || dataUrl.length < 32 || dataUrl.length > 2_500_000) {
+    return false;
+  }
+  const match = dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return false;
+  const [, fmt, b64] = match;
+  if (fmt === "png") return b64.startsWith("iVBORw0KGgo");
+  if (fmt === "jpeg") return b64.startsWith("/9j/");
+  if (fmt === "webp") return b64.startsWith("UklGR");
+  return false;
 }
 
 function generateRoomCode() {
@@ -169,6 +203,19 @@ function leaveCurrentRoom(socket) {
 }
 
 io.on("connection", (socket) => {
+  const clientIp = socket.handshake.headers["x-forwarded-for"]?.split(",")[0]?.trim() || socket.handshake.address || "unknown";
+  const currentCount = socketsPerIp.get(clientIp) || 0;
+  if (currentCount >= MAX_SOCKETS_PER_IP) {
+    socket.disconnect(true);
+    return;
+  }
+  socketsPerIp.set(clientIp, currentCount + 1);
+  socket.on("disconnect", () => {
+    const c = (socketsPerIp.get(clientIp) || 1) - 1;
+    if (c <= 0) socketsPerIp.delete(clientIp);
+    else socketsPerIp.set(clientIp, c);
+  });
+
   socket.use((_packet, next) => {
     if (isRateLimited(socket)) {
       return next(new Error("Trop d'actions trop rapidement."));
@@ -182,7 +229,7 @@ io.on("connection", (socket) => {
     }
     leaveCurrentRoom(socket);
     const code = generateRoomCode();
-    const cleanName = String(name || "Joueur").trim().slice(0, 18) || "Joueur";
+    const cleanName = sanitizeText(name, 18) || "Joueur";
     const chosenAvatar = AVATARS.includes(avatar) ? avatar : pickRandom(AVATARS);
     const selectedGame = ["gartic", "undercover", "hors_sujet"].includes(game) ? game : "gartic";
 
@@ -229,7 +276,7 @@ io.on("connection", (socket) => {
     }
 
     leaveCurrentRoom(socket);
-    const cleanName = String(name || "Joueur").trim().slice(0, 18) || "Joueur";
+    const cleanName = sanitizeText(name, 18) || "Joueur";
     const chosenAvatar = AVATARS.includes(avatar) ? avatar : pickRandom(AVATARS);
 
     room.players.push({
@@ -291,7 +338,7 @@ io.on("connection", (socket) => {
     if (!room) return;
     const player = room.players.find((p) => p.id === socket.id);
     if (!player) return;
-    const cleaned = String(text || "").trim().slice(0, 160);
+    const cleaned = sanitizeText(text, 160);
     if (!cleaned) return;
 
     room.chat.push({
@@ -313,7 +360,7 @@ io.on("connection", (socket) => {
         room.selectedGame === "undercover"
           ? "Undercover"
           : room.selectedGame === "hors_sujet"
-          ? "Hors Sujet"
+          ? "Crayon Fantôme"
           : "Téléphone Dessiné";
       return cb?.({
         ok: false,
@@ -399,7 +446,13 @@ io.on("connection", (socket) => {
     room.engine.nextRound();
   });
 
-  // --- Actions Hors Sujet ---
+  // --- Actions Hors-Jeu ---
+  socket.on("horsSujet:confirmTheme", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof HorsSujetEngine)) return;
+    room.engine.confirmTheme(socket.id);
+  });
+
   socket.on("horsSujet:submitDrawing", ({ content }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || !(room.engine instanceof HorsSujetEngine)) return;

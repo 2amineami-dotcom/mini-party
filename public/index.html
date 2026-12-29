@@ -2,19 +2,15 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MimiParty — Téléphone Dessiné & Undercover</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>MimiParty — Téléphone Dessiné, Undercover & Crayon Fantôme</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
-  <div class="bg-orbs" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-  </div>
+<body data-theme="home">
+  <div class="bg-pattern" aria-hidden="true"></div>
 
   <header class="topbar">
     <div class="brand" id="brandHome" title="Retour à l'accueil">
@@ -31,12 +27,18 @@
     <!-- VUE 1 : ACCUEIL -->
     <section id="viewHome" class="view active">
       <div class="hero">
-        <span class="hero-badge">✨ 3 Jeux de Soirée • Multijoueur & Local</span>
+        <span class="hero-badge">✨ 3 Jeux de Soirée Gratuits • Mobile & PC</span>
         <h1>Dessine, bluffe et rigole entre amis !</h1>
         <p class="hero-sub">
-          Joue gratuitement dans ton navigateur au <strong>Téléphone Dessiné</strong> (style Gartic Phone),
-          à <strong>Undercover</strong> et à <strong>Hors Sujet</strong>, en ligne avec un code de salon ou sur un seul écran.
+          Choisis ton pseudo, crée un salon et partage le code à 4 lettres !
         </p>
+      </div>
+
+      <!-- Mini guide débutant ultra simple -->
+      <div class="howto-strip">
+        <div class="howto-step"><span class="howto-num">1</span><span>Choisis ton <strong>avatar</strong> et ton <strong>pseudo</strong></span></div>
+        <div class="howto-step"><span class="howto-num">2</span><span>Crée un salon ou entre un <strong>code à 4 lettres</strong></span></div>
+        <div class="howto-step"><span class="howto-num">3</span><span>Invite tes amis (ou ajoute des <strong>Bots</strong>) et joue !</span></div>
       </div>
 
       <div class="home-grid">
@@ -47,7 +49,7 @@
             <div class="avatar-big" id="selectedAvatarDisplay">🦊</div>
             <div class="input-group flex-1">
               <label for="playerNameInput">Ton pseudo</label>
-              <input id="playerNameInput" type="text" maxlength="18" placeholder="Ex : Mimi, Léo..." />
+              <input id="playerNameInput" type="text" maxlength="18" placeholder="Ex : Mimi, Amine..." />
             </div>
           </div>
           <div class="avatar-grid" id="avatarGrid"></div>
@@ -55,8 +57,8 @@
           <div class="divider"><span>ou rejoindre un salon</span></div>
 
           <form id="joinRoomForm" class="join-row">
-            <input id="roomCodeInput" type="text" maxlength="4" placeholder="CODE (ex: ABCD)" class="code-input" />
-            <button type="submit" class="btn btn-secondary">Rejoindre</button>
+            <input id="roomCodeInput" type="text" maxlength="4" placeholder="CODE (ABCD)" class="code-input" />
+            <button type="submit" class="btn btn-dark">Rejoindre</button>
           </form>
         </div>
 
@@ -64,65 +66,65 @@
         <div class="games-col">
           <div class="card game-card game-gartic">
             <div class="game-card-header">
-              <div class="game-icon">🖍️</div>
+              <div class="game-icon icon-pink">🖍️</div>
               <div>
                 <span class="pill pill-pink">Style Gartic Phone</span>
                 <h3>Téléphone Dessiné</h3>
               </div>
             </div>
             <p>
-              Écris une phrase absurde, passe-la à ton voisin qui doit la dessiner, puis le suivant devine ce que c'est…
-              Découvrez ensuite tout l'album et explosez de rire !
+              Écris une phrase drôle → ton voisin la dessine sur son carnet → le suivant devine ce que c'est !
+              Découvrez ensuite tout l'album ensemble.
             </p>
             <div class="game-meta">
-              <span>👥 2 à 12 joueurs (ou avec Bots)</span>
-              <span>🎨 Pinceau, pot de peinture, gomme</span>
+              <span>👥 2 à 12 joueurs</span>
+              <span>📓 Carnet + 6 outils de dessin</span>
             </div>
             <div class="game-actions">
-              <button class="btn btn-primary btn-lg" id="btnCreateGartic">Créer un salon Téléphone Dessiné</button>
+              <button class="btn btn-pink btn-lg" id="btnCreateGartic">Créer un salon</button>
+            </div>
+          </div>
+
+          <div class="card game-card game-cf">
+            <div class="game-card-header">
+              <div class="game-icon icon-purple">👻</div>
+              <div>
+                <span class="pill pill-purple">Dessin & Imposteur</span>
+                <h3>Crayon Fantôme</h3>
+              </div>
+            </div>
+            <p>
+              Tout le monde découvre le <strong>même thème secret</strong> et dessine dessus… sauf le <strong>Crayon Fantôme</strong> qui ne reçoit rien !
+              Votez en regardant la galerie, puis l'imposteur tente de deviner le thème !
+            </p>
+            <div class="game-meta">
+              <span>👥 3 à 12 joueurs</span>
+              <span>🖼️ Galerie + Vote + Choix du thème</span>
+            </div>
+            <div class="game-actions">
+              <button class="btn btn-purple btn-lg" id="btnCreateHorsSujet">Créer un salon</button>
             </div>
           </div>
 
           <div class="card game-card game-undercover">
             <div class="game-card-header">
-              <div class="game-icon">🕵️</div>
+              <div class="game-icon icon-cyan">🕵️</div>
               <div>
                 <span class="pill pill-cyan">Jeu d'espionnage</span>
                 <h3>Undercover</h3>
               </div>
             </div>
             <p>
-              Tout le monde reçoit un mot secret… sauf l'<strong>Undercover</strong> qui a un mot presque identique,
-              et <strong>Mr. White</strong> qui n'a rien du tout ! Donne des indices subtils et vote pour démasquer l'imposteur.
+              Tout le monde a le même mot secret sauf l'<strong>Undercover</strong> (mot proche) et <strong>Mr. White</strong> (aucun mot).
+              Donne des indices subtils et démasque l'imposteur !
             </p>
             <div class="game-meta">
               <span>👥 3 à 12 joueurs</span>
-              <span>🤫 Civils vs Undercover vs Mr. White</span>
+              <span>🤫 En ligne ou sur 1 seul téléphone</span>
             </div>
             <div class="game-actions">
               <button class="btn btn-cyan btn-lg" id="btnCreateUndercover">Salon en ligne</button>
-              <button class="btn btn-outline btn-lg" id="btnStartLocalUndercover">📱 Mode Local (1 écran)</button>
-            </div>
-          </div>
-
-          <div class="card game-card game-horssujet">
-            <div class="game-card-header">
-              <div class="game-icon">🎭</div>
-              <div>
-                <span class="pill pill-purple">Dessin & Imposteur</span>
-                <h3>Hors Sujet</h3>
-              </div>
-            </div>
-            <p>
-              Tout le monde reçoit le <strong>même sujet secret</strong> (ex : <em>L'école</em>) et dessine quelque chose en rapport…
-              sauf <strong>un imposteur</strong> qui ne reçoit rien ! Révélez tous les dessins, votez pour le démasquer, puis il tente de deviner le sujet parmi une liste !
-            </p>
-            <div class="game-meta">
-              <span>👥 3 à 12 joueurs (ou avec Bots)</span>
-              <span>🎨 Galerie des dessins + Votes + Choix du sujet</span>
-            </div>
-            <div class="game-actions">
-              <button class="btn btn-purple btn-lg" id="btnCreateHorsSujet">Créer un salon Hors Sujet</button>
+              <button class="btn btn-outline-cyan btn-lg" id="btnStartLocalUndercover">📱 Mode Local (1 écran)</button>
             </div>
           </div>
         </div>
@@ -135,10 +137,10 @@
         <div class="lobby-main">
           <div class="card lobby-header-card">
             <div>
-              <span class="muted-label">CODE DU SALON</span>
+              <span class="muted-label">CODE DU SALON À PARTAGER</span>
               <div class="room-code-display">
                 <span id="lobbyCode">----</span>
-                <button class="btn btn-sm btn-secondary" id="btnCopyLink">📋 Copier le lien</button>
+                <button class="btn btn-sm btn-yellow" id="btnCopyLink">📋 Copier le lien</button>
               </div>
             </div>
             <button class="btn btn-sm btn-danger-ghost" id="btnLeaveRoom">Quitter</button>
@@ -154,21 +156,21 @@
                 <span class="switch-icon">🖍️</span>
                 <div>
                   <strong>Téléphone Dessiné</strong>
-                  <small>Dessin & devinettes en chaîne</small>
+                  <small>Dessin & devinettes</small>
+                </div>
+              </button>
+              <button class="switch-card" id="switchHorsSujet" data-game="hors_sujet">
+                <span class="switch-icon">👻</span>
+                <div>
+                  <strong>Crayon Fantôme</strong>
+                  <small>Thème secret + imposteur</small>
                 </div>
               </button>
               <button class="switch-card" id="switchUndercover" data-game="undercover">
                 <span class="switch-icon">🕵️</span>
                 <div>
                   <strong>Undercover</strong>
-                  <small>Mots secrets, bluff & votes</small>
-                </div>
-              </button>
-              <button class="switch-card" id="switchHorsSujet" data-game="hors_sujet">
-                <span class="switch-icon">🎭</span>
-                <div>
-                  <strong>Hors Sujet</strong>
-                  <small>Dessin commun + 1 imposteur</small>
+                  <small>Mots secrets & votes</small>
                 </div>
               </button>
             </div>
@@ -212,7 +214,7 @@
               </div>
             </div>
 
-            <!-- Options Hors Sujet -->
+            <!-- Options Crayon Fantôme -->
             <div id="settingsHorsSujet" class="settings-box hidden">
               <div class="setting-item">
                 <label for="hsDrawTime">🎨 Temps de dessin</label>
@@ -235,7 +237,7 @@
             <div class="players-grid" id="lobbyPlayersList"></div>
 
             <div class="lobby-start-bar">
-              <button class="btn btn-primary btn-xl full-width" id="btnStartGame">🚀 Lancer la partie !</button>
+              <button class="btn btn-green btn-xl full-width" id="btnStartGame">🚀 Lancer la partie !</button>
               <p id="waitingHostMsg" class="muted-center hidden">En attente que l'hôte lance la partie…</p>
             </div>
           </div>
@@ -247,7 +249,7 @@
           <div class="chat-messages" id="lobbyChatMessages"></div>
           <form class="chat-form" id="lobbyChatForm">
             <input type="text" id="lobbyChatInput" placeholder="Écris un message…" maxlength="160" autocomplete="off" />
-            <button type="submit" class="btn btn-sm btn-primary">Envoyer</button>
+            <button type="submit" class="btn btn-sm btn-pink">Envoyer</button>
           </form>
         </aside>
       </div>
@@ -268,7 +270,7 @@
       </div>
 
       <!-- Phase Écrire / Deviner -->
-      <div id="garticWritePhase" class="card gartic-center-card hidden">
+      <div id="garticWritePhase" class="card center-card hidden">
         <div id="garticDrawingToGuessWrap" class="guess-preview hidden">
           <p class="muted-label">QU'EST-CE QUE C'EST QUE CE DESSIN ?!</p>
           <img id="garticDrawingToGuess" alt="Dessin à deviner" />
@@ -276,22 +278,25 @@
         <h2 id="garticWriteTitle">✍️ Invente une phrase drôle à faire dessiner !</h2>
         <div class="prompt-input-row">
           <input type="text" id="garticTextInput" maxlength="120" placeholder="Ex : Un chat astronaute qui mange une pizza..." autocomplete="off" />
-          <button type="button" class="btn btn-secondary" id="btnRandomPrompt" title="Idée aléatoire">🎲 Idée</button>
+          <button type="button" class="btn btn-yellow" id="btnRandomPrompt" title="Idée aléatoire">🎲 Idée</button>
         </div>
-        <button class="btn btn-primary btn-lg" id="btnSubmitText">✅ Valider ma phrase</button>
+        <button class="btn btn-pink btn-lg" id="btnSubmitText">✅ Valider ma phrase</button>
       </div>
 
-      <!-- Phase Dessiner -->
-      <div id="garticDrawPhase" class="card gartic-draw-card hidden">
-        <div class="draw-prompt-banner">
+      <!-- Phase Dessiner (Carnet de dessin) -->
+      <div id="garticDrawPhase" class="draw-stage hidden">
+        <div class="draw-prompt-banner card">
           <span class="muted-label">DESSINE CETTE PHRASE :</span>
           <strong id="garticPromptToDraw">...</strong>
         </div>
 
-        <div class="canvas-workspace">
-          <div class="draw-toolbar">
+        <div class="sketchbook-workspace">
+          <div class="draw-toolbar card" id="garticToolbar">
             <div class="tool-group">
               <button class="tool-btn active" data-tool="brush" title="Pinceau">🖌️</button>
+              <button class="tool-btn" data-tool="line" title="Ligne droite">📏</button>
+              <button class="tool-btn" data-tool="rect" title="Rectangle">⬜</button>
+              <button class="tool-btn" data-tool="circle" title="Cercle">⭕</button>
               <button class="tool-btn" data-tool="fill" title="Pot de peinture">🪣</button>
               <button class="tool-btn" data-tool="eraser" title="Gomme">🧽</button>
             </div>
@@ -304,22 +309,24 @@
             <div class="color-palette" id="colorPalette"></div>
             <div class="tool-group">
               <button class="tool-btn" id="btnUndo" title="Annuler">↩️</button>
+              <button class="tool-btn" id="btnRedo" title="Refaire">↪️</button>
               <button class="tool-btn" id="btnClearCanvas" title="Tout effacer">🗑️</button>
             </div>
           </div>
 
-          <div class="canvas-frame">
+          <div class="sketchbook-frame">
+            <div class="sketchbook-spirals" aria-hidden="true"></div>
             <canvas id="drawCanvas" width="800" height="500"></canvas>
           </div>
         </div>
 
         <div class="draw-footer">
-          <button class="btn btn-primary btn-lg" id="btnSubmitDrawing">✅ Terminer mon dessin</button>
+          <button class="btn btn-green btn-lg" id="btnSubmitDrawing">✅ Terminer mon dessin</button>
         </div>
       </div>
 
       <!-- Attente des autres joueurs -->
-      <div id="garticWaitingPhase" class="card gartic-center-card hidden">
+      <div id="garticWaitingPhase" class="card center-card hidden">
         <div class="spinner-emoji">⏳</div>
         <h2>C'est envoyé !</h2>
         <p class="muted-center" id="garticWaitingSub">En attente des autres artistes…</p>
@@ -330,13 +337,13 @@
         <aside class="card reveal-sidebar">
           <h3>📚 Albums</h3>
           <div id="revealBooksList" class="books-list"></div>
-          <button class="btn btn-primary full-width hidden" id="btnGarticPlayAgain">🔄 Retour au salon</button>
+          <button class="btn btn-pink full-width hidden" id="btnGarticPlayAgain">🔄 Retour au salon</button>
         </aside>
 
         <div class="card reveal-stage">
           <div class="reveal-stage-header">
             <h2 id="revealBookTitle">Album de ...</h2>
-            <button class="btn btn-primary" id="btnNextReveal">Suivant ➡️</button>
+            <button class="btn btn-pink" id="btnNextReveal">Suivant ➡️</button>
           </div>
           <div id="revealTimeline" class="reveal-timeline"></div>
         </div>
@@ -353,7 +360,7 @@
               <span class="status-text" id="ucPhaseText">Découvre ton mot secret</span>
             </div>
             <div class="game-top-right">
-              <button class="btn btn-sm btn-secondary" id="btnToggleMyWord">👁️ Mon mot</button>
+              <button class="btn btn-sm btn-yellow" id="btnToggleMyWord">👁️ Mon mot</button>
               <button class="btn btn-sm btn-danger-ghost hidden" id="btnUcBackLobby">Lobby</button>
             </div>
           </div>
@@ -366,7 +373,7 @@
           </div>
 
           <!-- Phase 1 : Découverte du mot -->
-          <div id="ucRevealPhase" class="card uc-center-card hidden">
+          <div id="ucRevealPhase" class="card center-card hidden">
             <div class="big-emoji">🤫</div>
             <h2>Mémorise ton mot secret !</h2>
             <div class="secret-word-big" id="ucRevealWordValue">...</div>
@@ -399,7 +406,7 @@
           </div>
 
           <!-- Phase 4 : Résultat d'élimination -->
-          <div id="ucEliminationPhase" class="card uc-center-card hidden">
+          <div id="ucEliminationPhase" class="card center-card hidden">
             <div class="big-emoji" id="ucElimEmoji">⚖️</div>
             <h2 id="ucElimTitle">...</h2>
             <p id="ucElimSubtitle" class="muted-center"></p>
@@ -407,24 +414,24 @@
           </div>
 
           <!-- Phase 5 : Dernière chance de Mr. White -->
-          <div id="ucMrWhitePhase" class="card uc-center-card hidden">
+          <div id="ucMrWhitePhase" class="card center-card hidden">
             <div class="big-emoji">👻</div>
             <h2>Mr. White a été démasqué !</h2>
             <p class="muted-center" id="ucMrWhiteDesc">Il a une dernière chance : s'il devine le mot des Civils, il gagne !</p>
             <form id="ucMrWhiteForm" class="join-row hidden">
               <input type="text" id="ucMrWhiteInput" placeholder="Devine le mot des Civils..." autocomplete="off" />
-              <button type="submit" class="btn btn-primary">Tenter ma chance</button>
+              <button type="submit" class="btn btn-pink">Tenter ma chance</button>
             </form>
           </div>
 
           <!-- Phase 6 : Fin de partie -->
-          <div id="ucGameOverPhase" class="card uc-center-card hidden">
+          <div id="ucGameOverPhase" class="card center-card hidden">
             <div class="big-emoji">🏆</div>
             <h2 id="ucWinnerTitle">Victoire !</h2>
             <p id="ucWinnerReason" class="muted-center"></p>
             <div class="words-reveal-box" id="ucWordsReveal"></div>
             <div class="roles-reveal-list" id="ucRolesReveal"></div>
-            <button class="btn btn-primary btn-lg hidden" id="btnUcPlayAgain">🔄 Retour au salon</button>
+            <button class="btn btn-pink btn-lg hidden" id="btnUcPlayAgain">🔄 Retour au salon</button>
           </div>
 
           <!-- Liste des joueurs vivants / éliminés -->
@@ -457,12 +464,12 @@
       </div>
     </section>
 
-    <!-- VUE 6 : JEU HORS SUJET (DESSIN + IMPOSTEUR + GALERIE + CHAT) -->
+    <!-- VUE 6 : JEU CRAYON FANTÔME (ÉCRAN THÈME -> CARNET DE DESSIN -> GALERIE & VOTE -> CHOIX THÈME) -->
     <section id="viewHorsSujet" class="view">
       <div class="game-top-bar card">
         <div class="game-top-left">
-          <span class="pill pill-purple">🎭 Hors Sujet</span>
-          <span class="status-text" id="hsStatusText">Dessine quelque chose en rapport avec le sujet !</span>
+          <span class="pill pill-purple">👻 Crayon Fantôme</span>
+          <span class="status-text" id="hsStatusText">Découvre ton thème secret !</span>
         </div>
         <div class="game-top-right">
           <div class="timer-pill" id="hsTimer">⏱️ --s</div>
@@ -471,18 +478,33 @@
         </div>
       </div>
 
-      <!-- Phase 1 : Dessin -->
-      <div id="hsDrawPhase" class="card gartic-draw-card hidden">
-        <div id="hsPromptBanner" class="draw-prompt-banner hs-banner">
-          <span class="muted-label" id="hsPromptLabel">TON SUJET SECRET :</span>
+      <!-- ÉCRAN 1 : DÉCOUVERTE DU THÈME (Écran séparé avec sa propre couleur dorée !) -->
+      <div id="hsThemeRevealPhase" class="card center-card theme-reveal-card hidden">
+        <div class="big-emoji" id="hsThemeEmoji">🎯</div>
+        <span class="pill pill-yellow" id="hsThemeRoleBadge">TON THÈME SECRET</span>
+        <h2 class="theme-reveal-title" id="hsThemeRevealWord">...</h2>
+        <p class="muted-center" id="hsThemeRevealDesc">
+          Mémorise ce thème ! Sur l'écran suivant, dessine quelque chose qui y est lié sur ton carnet.
+        </p>
+        <button class="btn btn-green btn-xl" id="btnHsReadyDraw">🖍️ Je suis prêt à dessiner !</button>
+        <p class="muted-small" id="hsThemeReadyCount"></p>
+      </div>
+
+      <!-- ÉCRAN 2 : DESSIN SUR LE CARNET -->
+      <div id="hsDrawPhase" class="draw-stage hidden">
+        <div id="hsPromptBanner" class="draw-prompt-banner card hs-banner">
+          <span class="muted-label" id="hsPromptLabel">TON THÈME SECRET :</span>
           <strong id="hsSubjectText">...</strong>
-          <p class="muted-small" id="hsPromptHint" style="margin:6px 0 0;"></p>
+          <p class="muted-small" id="hsPromptHint" style="margin:4px 0 0;"></p>
         </div>
 
-        <div class="canvas-workspace">
-          <div class="draw-toolbar" id="hsToolbar">
+        <div class="sketchbook-workspace">
+          <div class="draw-toolbar card" id="hsToolbar">
             <div class="tool-group">
               <button class="tool-btn active" data-tool="brush" title="Pinceau">🖌️</button>
+              <button class="tool-btn" data-tool="line" title="Ligne droite">📏</button>
+              <button class="tool-btn" data-tool="rect" title="Rectangle">⬜</button>
+              <button class="tool-btn" data-tool="circle" title="Cercle">⭕</button>
               <button class="tool-btn" data-tool="fill" title="Pot de peinture">🪣</button>
               <button class="tool-btn" data-tool="eraser" title="Gomme">🧽</button>
             </div>
@@ -495,47 +517,49 @@
             <div class="color-palette" id="hsColorPalette"></div>
             <div class="tool-group">
               <button class="tool-btn" id="btnHsUndo" title="Annuler">↩️</button>
+              <button class="tool-btn" id="btnHsRedo" title="Refaire">↪️</button>
               <button class="tool-btn" id="btnHsClearCanvas" title="Tout effacer">🗑️</button>
             </div>
           </div>
 
-          <div class="canvas-frame">
+          <div class="sketchbook-frame">
+            <div class="sketchbook-spirals" aria-hidden="true"></div>
             <canvas id="hsDrawCanvas" width="800" height="500"></canvas>
           </div>
         </div>
 
         <div class="draw-footer">
-          <button class="btn btn-purple btn-lg" id="btnHsSubmitDrawing">✅ Terminer mon dessin</button>
+          <button class="btn btn-green btn-lg" id="btnHsSubmitDrawing">✅ Terminer mon dessin</button>
         </div>
       </div>
 
       <!-- Attente des autres dessinateurs -->
-      <div id="hsWaitingPhase" class="card gartic-center-card hidden">
+      <div id="hsWaitingPhase" class="card center-card hidden">
         <div class="spinner-emoji">🎨</div>
         <h2>Dessin envoyé !</h2>
         <p class="muted-center" id="hsWaitingSub">En attente que tous les artistes terminent…</p>
       </div>
 
-      <!-- Phase 2, 3, 4 : Galerie des dessins + Panneau de Vote + Choix du sujet + Fin -->
+      <!-- ÉCRAN 3 & 4 : Galerie des dessins + Panneau de Vote + Choix du thème + Fin -->
       <div id="hsGalleryLayout" class="uc-layout hidden">
         <div class="uc-main">
-          <!-- Bannière Choix du sujet par l'Imposteur -->
-          <div id="hsImposterGuessCard" class="card uc-center-card hidden">
-            <div class="big-emoji">🎭</div>
-            <h2 id="hsImposterCaughtTitle">L'imposteur a été démasqué !</h2>
-            <p class="muted-center" id="hsImposterGuessDesc">Le sujet reste secret ! L'imposteur doit choisir le bon sujet parmi ces propositions en observant les dessins :</p>
+          <!-- Choix du thème par le Crayon Fantôme -->
+          <div id="hsImposterGuessCard" class="card center-card hidden">
+            <div class="big-emoji">👻</div>
+            <h2 id="hsImposterCaughtTitle">Le Crayon Fantôme a été démasqué !</h2>
+            <p class="muted-center" id="hsImposterGuessDesc">Le thème reste caché ! Il doit choisir le bon thème parmi ces propositions en regardant vos dessins :</p>
             <div id="hsSubjectChoices" class="hs-choices-grid"></div>
           </div>
 
-          <!-- Bannière Fin de partie -->
-          <div id="hsGameOverCard" class="card uc-center-card hidden">
+          <!-- Fin de partie -->
+          <div id="hsGameOverCard" class="card center-card hidden">
             <div class="big-emoji">🏆</div>
             <h2 id="hsWinnerTitle">Victoire !</h2>
             <p class="muted-center" id="hsWinnerReason"></p>
             <div class="words-reveal-box">
               <div class="word-pill-card">
-                <span class="muted-label">LE SUJET SECRET ÉTAIT</span>
-                <strong style="color:var(--yellow)" id="hsSubjectReveal">...</strong>
+                <span class="muted-label">LE THÈME SECRET ÉTAIT</span>
+                <strong style="color:#7c3aed" id="hsSubjectReveal">...</strong>
               </div>
             </div>
             <button class="btn btn-purple btn-lg hidden" id="btnHsPlayAgain">🔄 Retour au salon</button>
@@ -544,21 +568,21 @@
           <!-- Galerie des dessins -->
           <div class="card">
             <div class="card-title-row">
-              <h3>🖼️ Galerie des dessins</h3>
-              <span class="muted-small" id="hsGalleryHint">Observe bien tous les dessins pour repérer l'imposteur !</span>
+              <h3>🖼️ Galerie des carnets</h3>
+              <span class="muted-small" id="hsGalleryHint">Observe bien tous les dessins pour repérer le Crayon Fantôme !</span>
             </div>
             <div id="hsDrawingsGallery" class="hs-gallery-grid"></div>
           </div>
         </div>
 
-        <!-- Panneau de Vote (remplace le chat) -->
+        <!-- Panneau de Vote -->
         <aside class="card hs-vote-panel">
           <div class="card-title-row">
             <h3>🗳️ Voter l'imposteur</h3>
             <span class="pill pill-purple" id="hsVoteCountPill">0/0</span>
           </div>
           <p class="muted-small" id="hsVotePanelHint" style="margin:0 0 12px;">
-            Clique sur le joueur dont le dessin te semble Hors Sujet !
+            Clique sur le joueur dont le dessin semble hors thème !
           </p>
           <div class="hs-vote-list" id="hsVoteList"></div>
         </aside>

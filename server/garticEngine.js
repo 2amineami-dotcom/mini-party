@@ -82,9 +82,10 @@ export class GarticEngine {
     // Les bots soumettent automatiquement après 1.5s
     this.scheduleBotSubmissions();
 
+    // +3s de marge pour laisser l'auto-envoi des téléphones arriver avant de clôturer
     this.timer = setTimeout(() => {
       this.forceFinishRound();
-    }, duration * 1000);
+    }, (duration + 3) * 1000);
 
     this.broadcast();
   }

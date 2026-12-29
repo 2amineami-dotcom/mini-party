@@ -1,22 +1,29 @@
 const PALETTE = [
-  "#111827", "#ffffff", "#ef4444", "#f97316",
-  "#facc15", "#22c55e", "#14b8a6", "#3b82f6",
-  "#6366f1", "#a855f7", "#ec4899", "#f43f5e",
-  "#92400e", "#fca5a5", "#93c5fd", "#9ca3af"
+  "#1e293b", "#ffffff", "#ef4444", "#f97316",
+  "#facc15", "#84cc16", "#22c55e", "#14b8a6",
+  "#06b6d4", "#3b82f6", "#6366f1", "#8b5cf6",
+  "#d946ef", "#ec4899", "#92400e", "#fca5a5",
+  "#fde68a", "#94a3b8"
 ];
+
+const PAPER_BG = "#fffdf7";
 
 export class CanvasDrawer {
   constructor(canvas, paletteContainer, toolbarRoot = document) {
     this.canvas = canvas;
     this.toolbarRoot = toolbarRoot;
     this.ctx = canvas.getContext("2d", { willReadFrequently: true });
-    this.tool = "brush"; // brush | eraser | fill
-    this.color = "#111827";
+    this.tool = "brush"; // brush | line | rect | circle | fill | eraser
+    this.color = "#1e293b";
     this.size = 10;
     this.drawing = false;
+    this.startX = 0;
+    this.startY = 0;
     this.lastX = 0;
     this.lastY = 0;
+    this.shapeSnapshot = null;
     this.history = [];
+    this.redoStack = [];
 
     this.initPalette(paletteContainer);
     this.bindEvents();
@@ -69,19 +76,31 @@ export class CanvasDrawer {
   saveSnapshot() {
     if (this.history.length >= 25) this.history.shift();
     this.history.push(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+    this.redoStack = [];
   }
 
   undo() {
     if (this.history.length === 0) return;
+    this.redoStack.push(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
     const prev = this.history.pop();
     this.ctx.putImageData(prev, 0, 0);
   }
 
+  redo() {
+    if (this.redoStack.length === 0) return;
+    this.history.push(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+    const next = this.redoStack.pop();
+    this.ctx.putImageData(next, 0, 0);
+  }
+
   clear(recordHistory = true) {
     if (recordHistory) this.saveSnapshot();
-    this.ctx.fillStyle = "#ffffff";
+    this.ctx.fillStyle = PAPER_BG;
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!recordHistory) this.history = [];
+    if (!recordHistory) {
+      this.history = [];
+      this.redoStack = [];
+    }
   }
 
   bindEvents() {
@@ -98,22 +117,38 @@ export class CanvasDrawer {
 
       this.saveSnapshot();
       this.drawing = true;
+      this.startX = x;
+      this.startY = y;
       this.lastX = x;
       this.lastY = y;
-      this.drawDot(x, y);
+
+      if (this.tool === "line" || this.tool === "rect" || this.tool === "circle") {
+        this.shapeSnapshot = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+      } else {
+        this.drawDot(x, y);
+      }
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
       if (!this.drawing) return;
       e.preventDefault();
       const { x, y } = this.getCoords(e);
-      this.drawLine(this.lastX, this.lastY, x, y);
-      this.lastX = x;
-      this.lastY = y;
+
+      if (this.tool === "line" || this.tool === "rect" || this.tool === "circle") {
+        if (this.shapeSnapshot) {
+          this.ctx.putImageData(this.shapeSnapshot, 0, 0);
+        }
+        this.drawShape(this.startX, this.startY, x, y);
+      } else {
+        this.drawLine(this.lastX, this.lastY, x, y);
+        this.lastX = x;
+        this.lastY = y;
+      }
     });
 
     const stop = () => {
       this.drawing = false;
+      this.shapeSnapshot = null;
     };
     this.canvas.addEventListener("pointerup", stop);
     this.canvas.addEventListener("pointercancel", stop);
@@ -121,19 +156,41 @@ export class CanvasDrawer {
 
   drawDot(x, y) {
     this.ctx.beginPath();
-    this.ctx.fillStyle = this.tool === "eraser" ? "#ffffff" : this.color;
+    this.ctx.fillStyle = this.tool === "eraser" ? PAPER_BG : this.color;
     this.ctx.arc(x, y, this.size / 2, 0, Math.PI * 2);
     this.ctx.fill();
   }
 
   drawLine(x1, y1, x2, y2) {
     this.ctx.beginPath();
-    this.ctx.strokeStyle = this.tool === "eraser" ? "#ffffff" : this.color;
+    this.ctx.strokeStyle = this.tool === "eraser" ? PAPER_BG : this.color;
     this.ctx.lineWidth = this.size;
     this.ctx.lineCap = "round";
     this.ctx.lineJoin = "round";
     this.ctx.moveTo(x1, y1);
     this.ctx.lineTo(x2, y2);
+    this.ctx.stroke();
+  }
+
+  drawShape(x1, y1, x2, y2) {
+    this.ctx.beginPath();
+    this.ctx.strokeStyle = this.color;
+    this.ctx.lineWidth = this.size;
+    this.ctx.lineCap = "round";
+    this.ctx.lineJoin = "round";
+
+    if (this.tool === "line") {
+      this.ctx.moveTo(x1, y1);
+      this.ctx.lineTo(x2, y2);
+    } else if (this.tool === "rect") {
+      this.ctx.rect(x1, y1, x2 - x1, y2 - y1);
+    } else if (this.tool === "circle") {
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.abs(x2 - x1) / 2;
+      const ry = Math.abs(y2 - y1) / 2;
+      this.ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+    }
     this.ctx.stroke();
   }
 
@@ -143,6 +200,7 @@ export class CanvasDrawer {
     return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
   }
 
+  // Flood fill optimisé avec Int32Array (ultra rapide, zéro lag sur téléphone)
   floodFill(startX, startY, fillHex) {
     const width = this.canvas.width;
     const height = this.canvas.height;
@@ -157,24 +215,26 @@ export class CanvasDrawer {
     const sg = data[startIdx + 1];
     const sb = data[startIdx + 2];
 
-    if (sr === fr && sg === fg && sb === fb) return;
+    if (Math.abs(sr - fr) <= 4 && Math.abs(sg - fg) <= 4 && Math.abs(sb - fb) <= 4) return;
 
-    const tolerance = 32;
-    const matchesStart = (idx) =>
-      Math.abs(data[idx] - sr) <= tolerance &&
-      Math.abs(data[idx + 1] - sg) <= tolerance &&
-      Math.abs(data[idx + 2] - sb) <= tolerance;
+    const tolerance = 36;
+    const total = width * height;
+    const visited = new Uint8Array(total);
+    const stack = new Int32Array(total);
+    let top = 0;
+    stack[top++] = startY * width + startX;
 
-    const visited = new Uint8Array(width * height);
-    const stack = [startX, startY];
-
-    while (stack.length > 0) {
-      const y = stack.pop();
-      const x = stack.pop();
-      const pos = y * width + x;
+    while (top > 0) {
+      const pos = stack[--top];
       if (visited[pos]) continue;
       const idx = pos * 4;
-      if (!matchesStart(idx)) continue;
+      if (
+        Math.abs(data[idx] - sr) > tolerance ||
+        Math.abs(data[idx + 1] - sg) > tolerance ||
+        Math.abs(data[idx + 2] - sb) > tolerance
+      ) {
+        continue;
+      }
 
       visited[pos] = 1;
       data[idx] = fr;
@@ -182,16 +242,23 @@ export class CanvasDrawer {
       data[idx + 2] = fb;
       data[idx + 3] = 255;
 
-      if (x > 0) stack.push(x - 1, y);
-      if (x < width - 1) stack.push(x + 1, y);
-      if (y > 0) stack.push(x, y - 1);
-      if (y < height - 1) stack.push(x, y + 1);
+      const x = pos % width;
+      const y = (pos - x) / width;
+      if (x > 0 && !visited[pos - 1]) stack[top++] = pos - 1;
+      if (x < width - 1 && !visited[pos + 1]) stack[top++] = pos + 1;
+      if (y > 0 && !visited[pos - width]) stack[top++] = pos - width;
+      if (y < height - 1 && !visited[pos + width]) stack[top++] = pos + width;
     }
 
     this.ctx.putImageData(img, 0, 0);
   }
 
+  // Export compressé WebP/JPEG (~30 KB au lieu de 500 KB -> zéro lag sur 4G !)
   exportDataUrl() {
-    return this.canvas.toDataURL("image/png");
+    const webp = this.canvas.toDataURL("image/webp", 0.82);
+    if (webp.startsWith("data:image/webp;base64,")) {
+      return webp;
+    }
+    return this.canvas.toDataURL("image/jpeg", 0.85);
   }
 }

@@ -33,13 +33,16 @@ function showToast(message, type = "info") {
   setTimeout(() => el.remove(), 3400);
 }
 
-function showView(viewId) {
+function showView(viewId, themeName) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   $(viewId).classList.add("active");
+  if (themeName) {
+    document.body.dataset.theme = themeName;
+  }
 }
 
 // Initialisation des Canvas de dessin
-const drawer = new CanvasDrawer($("drawCanvas"), $("colorPalette"), $("garticDrawPhase"));
+const drawer = new CanvasDrawer($("drawCanvas"), $("colorPalette"), $("garticToolbar"));
 const hsDrawer = new CanvasDrawer($("hsDrawCanvas"), $("hsColorPalette"), $("hsToolbar"));
 const localUc = new LocalUndercover($("localUcRoot"), showToast);
 
@@ -103,12 +106,12 @@ $("btnCreateHorsSujet").addEventListener("click", () => {
 });
 
 $("btnStartLocalUndercover").addEventListener("click", () => {
-  showView("viewLocalUndercover");
+  showView("viewLocalUndercover", "undercover");
   localUc.open();
 });
 
 $("btnExitLocalUc").addEventListener("click", () => {
-  showView("viewHome");
+  showView("viewHome", "home");
 });
 
 $("joinRoomForm").addEventListener("submit", (e) => {
@@ -130,11 +133,11 @@ $("brandHome").addEventListener("click", () => {
       socket.emit("room:leave");
       roomState = null;
       stopGarticTimer();
-      showView("viewHome");
+      showView("viewHome", "home");
       updateTopbar();
     }
   } else {
-    showView("viewHome");
+    showView("viewHome", "home");
   }
 });
 
@@ -143,7 +146,8 @@ $("btnLeaveRoom").addEventListener("click", () => {
   socket.emit("room:leave");
   roomState = null;
   stopGarticTimer();
-  showView("viewHome");
+  stopHsTimer();
+  showView("viewHome", "home");
   updateTopbar();
 });
 
@@ -208,16 +212,17 @@ bindChatForm("lobbyChatForm", "lobbyChatInput");
 bindChatForm("ucChatForm", "ucChatInput");
 
 // --- Actions Outils Dessin (Téléphone Dessiné) ---
-$("garticDrawPhase").querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
+$("garticToolbar").querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
   btn.addEventListener("click", () => drawer.setTool(btn.dataset.tool));
 });
-$("garticDrawPhase").querySelectorAll(".size-btn[data-size]").forEach((btn) => {
+$("garticToolbar").querySelectorAll(".size-btn[data-size]").forEach((btn) => {
   btn.addEventListener("click", () => drawer.setSize(btn.dataset.size));
 });
 $("btnUndo").addEventListener("click", () => drawer.undo());
+$("btnRedo").addEventListener("click", () => drawer.redo());
 $("btnClearCanvas").addEventListener("click", () => drawer.clear(true));
 
-// --- Actions Outils Dessin & Jeu (Hors Sujet) ---
+// --- Actions Outils Dessin & Jeu (Crayon Fantôme) ---
 $("hsToolbar").querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
   btn.addEventListener("click", () => hsDrawer.setTool(btn.dataset.tool));
 });
@@ -225,7 +230,12 @@ $("hsToolbar").querySelectorAll(".size-btn[data-size]").forEach((btn) => {
   btn.addEventListener("click", () => hsDrawer.setSize(btn.dataset.size));
 });
 $("btnHsUndo").addEventListener("click", () => hsDrawer.undo());
+$("btnHsRedo").addEventListener("click", () => hsDrawer.redo());
 $("btnHsClearCanvas").addEventListener("click", () => hsDrawer.clear(true));
+
+$("btnHsReadyDraw").addEventListener("click", () => {
+  socket.emit("horsSujet:confirmTheme");
+});
 
 $("btnHsSubmitDrawing").addEventListener("click", () => {
   socket.emit("horsSujet:submitDrawing", { content: hsDrawer.exportDataUrl() });
@@ -325,23 +335,29 @@ socket.on("room:state", (state) => {
     stopHsTimer();
     lastGarticRoundKey = "";
     lastHsGameStarted = false;
-    showView("viewLobby");
+    showView("viewLobby", "lobby");
     renderLobby(state);
     return;
   }
 
   if (state.game.gameType === "gartic") {
     stopHsTimer();
-    showView("viewGartic");
+    showView("viewGartic", "gartic");
     renderGartic(state);
   } else if (state.game.gameType === "undercover") {
     stopGarticTimer();
     stopHsTimer();
-    showView("viewUndercover");
+    showView("viewUndercover", "undercover");
     renderUndercover(state);
   } else if (state.game.gameType === "hors_sujet") {
     stopGarticTimer();
-    showView("viewHorsSujet");
+    const hsTheme =
+      state.game.phase === "theme_reveal"
+        ? "cf-theme"
+        : state.game.phase === "draw"
+        ? "cf-draw"
+        : "cf-gallery";
+    showView("viewHorsSujet", hsTheme);
     renderHorsSujet(state);
   }
 });
@@ -422,6 +438,8 @@ function stopGarticTimer() {
   }
 }
 
+let garticAutoSubmittedKey = "";
+
 function updateGarticTimer(endsAt, phase, hasSubmitted) {
   stopGarticTimer();
   const timerEl = $("garticTimer");
@@ -437,8 +455,10 @@ function updateGarticTimer(endsAt, phase, hasSubmitted) {
     timerEl.textContent = `⏱️ ${left}s`;
     timerEl.classList.toggle("urgent", left <= 10);
 
-    // Auto-envoi si le temps atteint 1s et que le joueur n'a pas encore cliqué
-    if (left <= 0 && !hasSubmitted) {
+    // Auto-envoi propre 1 seconde avant la fin pour que ton VRAI dessin arrive toujours avant le timeout serveur
+    const key = `${phase}-${endsAt}`;
+    if (left <= 1 && !hasSubmitted && garticAutoSubmittedKey !== key) {
+      garticAutoSubmittedKey = key;
       stopGarticTimer();
       if (phase === "draw") {
         socket.emit("gartic:submit", { content: drawer.exportDataUrl() });
@@ -785,7 +805,9 @@ function renderUndercover(state) {
   }
 }
 
-// --- Rendu Hors Sujet ---
+// --- Rendu Crayon Fantôme ---
+let hsAutoSubmitted = false;
+
 function stopHsTimer() {
   if (hsTimerInterval) {
     clearInterval(hsTimerInterval);
@@ -796,7 +818,7 @@ function stopHsTimer() {
 function updateHsTimer(endsAt, phase, hasDrawn) {
   stopHsTimer();
   const timerEl = $("hsTimer");
-  if (phase !== "draw") {
+  if (phase !== "draw" && phase !== "theme_reveal") {
     timerEl.classList.add("hidden");
     return;
   }
@@ -806,7 +828,9 @@ function updateHsTimer(endsAt, phase, hasDrawn) {
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     timerEl.textContent = `⏱️ ${left}s`;
     timerEl.classList.toggle("urgent", left <= 10);
-    if (left <= 0 && !hasDrawn) {
+    // Auto-envoi propre 1 seconde avant la fin pour que ton VRAI dessin arrive toujours avant le timeout serveur !
+    if (phase === "draw" && left <= 1 && !hasDrawn && !hsAutoSubmitted) {
+      hsAutoSubmitted = true;
       stopHsTimer();
       socket.emit("horsSujet:submitDrawing", { content: hsDrawer.exportDataUrl() });
     }
@@ -822,12 +846,45 @@ function renderHorsSujet(state) {
   $("btnHsBackLobby").classList.toggle("hidden", !isHost);
   updateHsTimer(g.endsAt, g.phase, g.me?.hasDrawn);
 
+  $("hsThemeRevealPhase").classList.add("hidden");
   $("hsDrawPhase").classList.add("hidden");
   $("hsWaitingPhase").classList.add("hidden");
   $("hsGalleryLayout").classList.add("hidden");
   $("hsImposterGuessCard").classList.add("hidden");
   $("hsGameOverCard").classList.add("hidden");
 
+  // ÉCRAN 1 : DÉCOUVERTE DU THÈME (écran dédié avec sa propre couleur dorée)
+  if (g.phase === "theme_reveal") {
+    lastHsGameStarted = false;
+    hsAutoSubmitted = false;
+    $("hsThemeRevealPhase").classList.remove("hidden");
+    $("hsProgress").classList.remove("hidden");
+    $("hsProgress").textContent = `${g.readyCount}/${g.totalPlayers} prêts`;
+    $("hsStatusText").textContent = "Découvre ton rôle et ton thème !";
+
+    if (g.me?.isImposter) {
+      $("hsThemeEmoji").textContent = "👻";
+      $("hsThemeRoleBadge").textContent = "RÔLE SECRET";
+      $("hsThemeRevealWord").textContent = "TU ES LE CRAYON FANTÔME !";
+      $("hsThemeRevealDesc").textContent =
+        "Tu ne reçois aucun thème ! Sur l'écran suivant, improvise un dessin pour passer inaperçu.";
+    } else {
+      $("hsThemeEmoji").textContent = "🎯";
+      $("hsThemeRoleBadge").textContent = "TON THÈME SECRET";
+      $("hsThemeRevealWord").textContent = g.me?.subject || "...";
+      $("hsThemeRevealDesc").textContent =
+        "Mémorise bien ce thème ! Sur l'écran suivant, dessine un élément en rapport sur ton carnet.";
+    }
+
+    $("btnHsReadyDraw").disabled = Boolean(g.me?.isReadyForDraw);
+    $("btnHsReadyDraw").textContent = g.me?.isReadyForDraw
+      ? "✅ Prêt ! Ouverture du carnet…"
+      : "🖍️ Je suis prêt à dessiner !";
+    $("hsThemeReadyCount").textContent = `${g.readyCount}/${g.totalPlayers} joueurs prêts`;
+    return;
+  }
+
+  // ÉCRAN 2 : CARNET DE DESSIN
   if (g.phase === "draw") {
     $("hsProgress").classList.remove("hidden");
     $("hsProgress").textContent = `${g.drawnCount}/${g.totalPlayers} dessins`;
@@ -843,50 +900,51 @@ function renderHorsSujet(state) {
     if (!lastHsGameStarted) {
       hsDrawer.clear(false);
       hsDrawer.setTool("brush");
+      hsAutoSubmitted = false;
       lastHsGameStarted = true;
     }
 
     const banner = $("hsPromptBanner");
     if (g.me?.isImposter) {
       banner.classList.add("imposter");
-      $("hsStatusText").textContent = "Tu es l'Imposteur ! Bluffe avec ton dessin !";
-      $("hsPromptLabel").textContent = "🎭 RÔLE SECRET :";
-      $("hsSubjectText").textContent = "TU ES HORS SUJET (IMPOSTEUR) !";
+      $("hsStatusText").textContent = "Tu es le Crayon Fantôme ! Bluffe avec ton dessin !";
+      $("hsPromptLabel").textContent = "👻 RÔLE SECRET :";
+      $("hsSubjectText").textContent = "TU ES LE CRAYON FANTÔME !";
       $("hsPromptHint").textContent =
-        "Tu n'as reçu aucun sujet ! Dessine quelque chose d'astucieux pour ne pas te faire repérer.";
+        "Tu n'as aucun thème ! Dessine quelque chose d'astucieux sur ton carnet pour bluffer.";
     } else {
       banner.classList.remove("imposter");
-      $("hsStatusText").textContent = "Dessine quelque chose en rapport avec le sujet !";
-      $("hsPromptLabel").textContent = "🎨 TON SUJET SECRET :";
+      $("hsStatusText").textContent = "À ton carnet ! Dessine un élément du thème.";
+      $("hsPromptLabel").textContent = "🎨 TON THÈME SECRET :";
       $("hsSubjectText").textContent = g.me?.subject || "...";
       $("hsPromptHint").textContent =
-        "Dessine un élément lié à ce sujet, sans être trop évident pour ne pas aider l'imposteur !";
+        "Dessine un élément lié à ce thème, sans être trop évident pour ne pas aider le Crayon Fantôme !";
     }
     return;
   }
 
-  // Phases Galerie + Panneau de Vote (discuss, imposter_guess, game_over)
+  // ÉCRAN 3 & 4 : Galerie des carnets + Panneau de Vote
   $("hsGalleryLayout").classList.remove("hidden");
   $("hsProgress").classList.toggle("hidden", g.phase !== "discuss");
   $("hsVoteCountPill").textContent = `${g.votedCount}/${g.totalPlayers}`;
 
   if (g.phase === "discuss") {
     $("hsProgress").textContent = `${g.votedCount}/${g.totalPlayers} votes`;
-    $("hsStatusText").textContent = "Révélation des dessins ! Votez pour l'imposteur.";
-    $("hsGalleryHint").textContent = "Observe tous les dessins puis vote dans le panneau à droite !";
-    $("hsVotePanelHint").textContent = "Clique sur le joueur dont le dessin te semble Hors Sujet :";
+    $("hsStatusText").textContent = "Révélation des carnets ! Votez pour le Crayon Fantôme.";
+    $("hsGalleryHint").textContent = "Observe tous les dessins puis vote dans le panneau !";
+    $("hsVotePanelHint").textContent = "Clique sur le joueur dont le dessin semble hors thème :";
   }
 
   if (g.phase === "imposter_guess") {
-    $("hsStatusText").textContent = "L'imposteur est révélé ! Il doit deviner le sujet…";
-    $("hsGalleryHint").textContent = "Le sujet reste secret pendant que l'imposteur observe les dessins !";
+    $("hsStatusText").textContent = "Le Crayon Fantôme est révélé ! Il doit deviner le thème…";
+    $("hsGalleryHint").textContent = "Le thème reste caché pendant qu'il observe vos dessins !";
     $("hsVotePanelHint").textContent = "Résultat des votes :";
     $("hsImposterGuessCard").classList.remove("hidden");
     const isMeImp = Boolean(g.me?.isImposter);
-    $("hsImposterCaughtTitle").textContent = `${g.voteResult?.accusedName || "L'imposteur"} était l'imposteur !`;
+    $("hsImposterCaughtTitle").textContent = `${g.voteResult?.accusedName || "Le Crayon Fantôme"} était l'imposteur !`;
     $("hsImposterGuessDesc").textContent = isMeImp
-      ? "Tu as été démasqué, mais le sujet est encore caché ! Regarde les dessins et choisis le bon sujet pour gagner :"
-      : "L'imposteur a été démasqué, mais le sujet reste secret ! Il doit choisir le bon sujet parmi ces propositions :";
+      ? "Tu as été démasqué, mais le thème est encore caché ! Regarde les dessins et choisis le bon thème pour gagner :"
+      : "Il a été démasqué, mais le thème reste secret ! Il doit choisir le bon thème parmi ces propositions :";
 
     const choicesEl = $("hsSubjectChoices");
     choicesEl.innerHTML = (g.proposedSubjects || [])
@@ -910,17 +968,17 @@ function renderHorsSujet(state) {
 
   if (g.phase === "game_over") {
     $("hsStatusText").textContent = "Partie terminée !";
-    $("hsGalleryHint").textContent = "Voici tous les dessins de la manche :";
+    $("hsGalleryHint").textContent = "Voici tous les carnets de la manche :";
     $("hsVotePanelHint").textContent = "Résultat des votes :";
     $("hsGameOverCard").classList.remove("hidden");
     $("btnHsPlayAgain").classList.toggle("hidden", !isHost);
     $("hsWinnerTitle").textContent =
-      g.winner === "artists" ? "🏆 Victoire des Artistes !" : "🎭 Victoire de l'Imposteur !";
+      g.winner === "artists" ? "🏆 Victoire des Artistes !" : "👻 Victoire du Crayon Fantôme !";
     $("hsWinnerReason").textContent = g.winReason || "";
     $("hsSubjectReveal").textContent = g.subjectReveal || "...";
   }
 
-  // Rendu de la galerie des dessins (sans boutons de vote dedans)
+  // Rendu de la galerie des carnets
   const gallery = $("hsDrawingsGallery");
   gallery.innerHTML = g.players
     .map((p) => {
@@ -931,7 +989,7 @@ function renderHorsSujet(state) {
           <div class="hs-drawing-footer">
             <div class="hs-drawing-author">
               <span>${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</span>
-              ${showImposterTag ? `<span class="role-badge role-undercover">🎭 IMPOSTEUR</span>` : ""}
+              ${showImposterTag ? `<span class="role-badge role-undercover">👻 FANTÔME</span>` : ""}
             </div>
           </div>
         </div>
@@ -939,7 +997,7 @@ function renderHorsSujet(state) {
     })
     .join("");
 
-  // Rendu du panneau de vote à droite
+  // Rendu du panneau de vote
   const voteList = $("hsVoteList");
   const tally = g.voteResult?.tally || {};
   voteList.innerHTML = g.players
@@ -971,7 +1029,7 @@ function renderHorsSujet(state) {
             <span class="av">${escapeHtml(p.avatar)}</span>
             <div>
               <div>${escapeHtml(p.name)}</div>
-              ${showImposterTag ? `<span class="role-badge role-undercover">🎭 IMPOSTEUR</span>` : ""}
+              ${showImposterTag ? `<span class="role-badge role-undercover">👻 FANTÔME</span>` : ""}
             </div>
           </div>
           <span class="pill pill-cyan">${voteCount} vote${voteCount > 1 ? "s" : ""}</span>

@@ -15,6 +15,227 @@ let garticTimerInterval = null;
 let hsTimerInterval = null;
 let tcTimerInterval = null;
 let ucSecretVisible = false;
+let lastTransitionKey = "";
+let transitionRunId = 0;
+
+// --- Système de transitions animées (3-2-1 Dessinez, Roulement de tambour, changements de phase) ---
+function setTransitionContent(emoji, title, sub, tone = "tone-pink") {
+  const overlay = $("transitionOverlay");
+  overlay.classList.remove("hidden", "closing", "tone-draw", "tone-gold", "tone-pink", "tone-cyan");
+  overlay.classList.add(tone);
+
+  const emojiEl = $("transitionEmoji");
+  const titleEl = $("transitionTitle");
+  const subEl = $("transitionSub");
+  emojiEl.textContent = emoji;
+  titleEl.textContent = title;
+  subEl.textContent = sub || "";
+
+  // Relance proprement l'animation CSS à chaque étape du décompte
+  titleEl.style.animation = "none";
+  void titleEl.offsetWidth;
+  titleEl.style.animation = "";
+}
+
+function closeTransition(runId) {
+  if (runId !== transitionRunId) return;
+  const overlay = $("transitionOverlay");
+  overlay.classList.add("closing");
+  setTimeout(() => {
+    if (runId === transitionRunId) {
+      overlay.classList.add("hidden");
+      overlay.classList.remove("closing");
+    }
+  }, 260);
+}
+
+function playSplashTransition(key, { emoji, title, sub, tone = "tone-pink", duration = 1450 }) {
+  if (lastTransitionKey === key) return;
+  lastTransitionKey = key;
+  const runId = ++transitionRunId;
+  setTransitionContent(emoji, title, sub, tone);
+  setTimeout(() => closeTransition(runId), duration);
+}
+
+function playDrawCountdownTransition(key, subtitle = "À vos carnets !") {
+  if (lastTransitionKey === key) return;
+  lastTransitionKey = key;
+  const runId = ++transitionRunId;
+
+  const steps = [
+    { emoji: "🖍️", title: "3", sub: subtitle, tone: "tone-draw", wait: 680 },
+    { emoji: "🎨", title: "2", sub: subtitle, tone: "tone-draw", wait: 680 },
+    { emoji: "⚡", title: "1", sub: subtitle, tone: "tone-gold", wait: 680 },
+    { emoji: "🚀", title: "DESSINEZ !", sub: "C'est parti !", tone: "tone-pink", wait: 720 }
+  ];
+
+  let elapsed = 0;
+  steps.forEach((step) => {
+    setTimeout(() => {
+      if (runId !== transitionRunId) return;
+      setTransitionContent(step.emoji, step.title, step.sub, step.tone);
+    }, elapsed);
+    elapsed += step.wait;
+  });
+
+  setTimeout(() => closeTransition(runId), elapsed);
+}
+
+function handlePhaseTransition(state) {
+  if (!state.inGame || !state.game) {
+    lastTransitionKey = "";
+    return;
+  }
+
+  const g = state.game;
+
+  if (g.gameType === "gartic") {
+    const key = `gartic-${g.phase}-${g.round}`;
+    if (g.phase === "write") {
+      playSplashTransition(key, {
+        emoji: "✍️",
+        title: "À vos claviers !",
+        sub: "Invente une phrase drôle à faire dessiner",
+        tone: "tone-pink"
+      });
+    } else if (g.phase === "draw" && !g.hasSubmitted) {
+      playDrawCountdownTransition(key, "Dessine la phrase sur ton carnet !");
+    } else if (g.phase === "guess") {
+      playSplashTransition(key, {
+        emoji: "🤔",
+        title: "Devine le dessin !",
+        sub: "Qu'est-ce que ton voisin a bien pu dessiner ?!",
+        tone: "tone-gold"
+      });
+    } else if (g.phase === "reveal") {
+      playSplashTransition("gartic-reveal", {
+        emoji: "🥁",
+        title: "Roulement de tambour…",
+        sub: "Place à la révélation des albums !",
+        tone: "tone-pink",
+        duration: 1700
+      });
+    }
+    return;
+  }
+
+  if (g.gameType === "hors_sujet") {
+    const key = `cf-${g.phase}`;
+    if (g.phase === "theme_reveal") {
+      playSplashTransition(key, {
+        emoji: "🎯",
+        title: "Chut…",
+        sub: "Découvre ton thème secret !",
+        tone: "tone-gold"
+      });
+    } else if (g.phase === "draw" && !g.me?.hasDrawn) {
+      playDrawCountdownTransition(key, "Dessine sur ton carnet sans te faire repérer !");
+    } else if (g.phase === "discuss") {
+      playSplashTransition(key, {
+        emoji: "🖼️",
+        title: "Révélation des carnets !",
+        sub: "Observe bien… Qui est le Crayon Fantôme ?",
+        tone: "tone-pink",
+        duration: 1650
+      });
+    } else if (g.phase === "imposter_guess") {
+      playSplashTransition(key, {
+        emoji: "👻",
+        title: "Fantôme démasqué !",
+        sub: "Dernière chance pour deviner le thème !",
+        tone: "tone-gold",
+        duration: 1650
+      });
+    } else if (g.phase === "game_over") {
+      playSplashTransition(key, {
+        emoji: "🥁",
+        title: "Résultats finaux !",
+        sub: "Découvrons qui remporte la manche…",
+        tone: "tone-gold",
+        duration: 1550
+      });
+    }
+    return;
+  }
+
+  if (g.gameType === "top_croquis") {
+    const key = g.phase === "rate" ? `tc-rate-${g.rateIndex}` : `tc-${g.phase}`;
+    if (g.phase === "choose_theme") {
+      playSplashTransition(key, {
+        emoji: "🎲",
+        title: "Tirage au sort !",
+        sub: `${g.chooserName} choisit le thème du concours !`,
+        tone: "tone-gold",
+        duration: 1600
+      });
+    } else if (g.phase === "draw" && !g.hasDrawn) {
+      playDrawCountdownTransition(key, `Thème : ${g.theme}`);
+    } else if (g.phase === "rate") {
+      if (g.rateIndex === 0) {
+        playSplashTransition(key, {
+          emoji: "⭐",
+          title: "Place au jury !",
+          sub: "Notez chaque dessin sur 5 étoiles !",
+          tone: "tone-pink",
+          duration: 1500
+        });
+      } else {
+        playSplashTransition(key, {
+          emoji: "🖼️",
+          title: `Dessin ${g.rateIndex + 1} / ${g.rateTotal}`,
+          sub: "À vos étoiles !",
+          tone: "tone-pink",
+          duration: 850
+        });
+      }
+    } else if (g.phase === "podium") {
+      playSplashTransition(key, {
+        emoji: "🥁",
+        title: "Roulement de tambour…",
+        sub: "Place au GRAND PODIUM ! 🏆",
+        tone: "tone-gold",
+        duration: 1850
+      });
+    }
+    return;
+  }
+
+  if (g.gameType === "undercover") {
+    const key = `uc-${g.phase}-${g.round}`;
+    if (g.phase === "reveal_word") {
+      playSplashTransition(key, {
+        emoji: "🤫",
+        title: "Mots secrets !",
+        sub: "Regarde ton mot sans le montrer à personne",
+        tone: "tone-cyan"
+      });
+    } else if (g.phase === "clues") {
+      playSplashTransition(key, {
+        emoji: "🗣️",
+        title: `Tour ${g.round} — Indices !`,
+        sub: "Donne un indice subtil…",
+        tone: "tone-cyan",
+        duration: 1300
+      });
+    } else if (g.phase === "vote") {
+      playSplashTransition(key, {
+        emoji: "🗳️",
+        title: "À vos votes !",
+        sub: "Qui est l'imposteur ?",
+        tone: "tone-pink",
+        duration: 1350
+      });
+    } else if (g.phase === "game_over") {
+      playSplashTransition("uc-gameover", {
+        emoji: "🥁",
+        title: "Fin de partie !",
+        sub: "Révélation des rôles et des mots secrets…",
+        tone: "tone-gold",
+        duration: 1650
+      });
+    }
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -490,10 +711,13 @@ socket.on("room:state", (state) => {
     lastGarticRoundKey = "";
     lastHsGameStarted = false;
     lastTcGameStarted = false;
+    lastTransitionKey = "";
     showView("viewLobby", "lobby");
     renderLobby(state);
     return;
   }
+
+  handlePhaseTransition(state);
 
   if (state.game.gameType === "gartic") {
     stopHsTimer();

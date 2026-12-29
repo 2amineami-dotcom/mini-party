@@ -10,8 +10,10 @@ let selectedAvatar = localStorage.getItem("mimi_avatar") || "🦊";
 let roomState = null;
 let lastGarticRoundKey = "";
 let lastHsGameStarted = false;
+let lastTcGameStarted = false;
 let garticTimerInterval = null;
 let hsTimerInterval = null;
+let tcTimerInterval = null;
 let ucSecretVisible = false;
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +46,7 @@ function showView(viewId, themeName) {
 // Initialisation des Canvas de dessin
 const drawer = new CanvasDrawer($("drawCanvas"), $("colorPalette"), $("garticToolbar"));
 const hsDrawer = new CanvasDrawer($("hsDrawCanvas"), $("hsColorPalette"), $("hsToolbar"));
+const tcDrawer = new CanvasDrawer($("tcDrawCanvas"), $("tcColorPalette"), $("tcToolbar"));
 const localUc = new LocalUndercover($("localUcRoot"), showToast);
 
 let pendingInviteCode = null;
@@ -164,6 +167,13 @@ $("btnCreateHorsSujet").addEventListener("click", () => {
   });
 });
 
+$("btnCreateTopCroquis").addEventListener("click", () => {
+  const { name, avatar } = getPlayerProfile();
+  socket.emit("room:create", { name, avatar, game: "top_croquis" }, (res) => {
+    if (!res?.ok) showToast(res?.error || "Erreur création salon", "error");
+  });
+});
+
 $("btnStartLocalUndercover").addEventListener("click", () => {
   showView("viewLocalUndercover", "undercover");
   localUc.open();
@@ -254,6 +264,9 @@ $("switchUndercover").addEventListener("click", () => {
 $("switchHorsSujet").addEventListener("click", () => {
   socket.emit("room:selectGame", { game: "hors_sujet" });
 });
+$("switchTopCroquis").addEventListener("click", () => {
+  socket.emit("room:selectGame", { game: "top_croquis" });
+});
 
 $("btnAddBot").addEventListener("click", () => {
   socket.emit("room:addBot");
@@ -270,6 +283,11 @@ $("btnStartGame").addEventListener("click", () => {
       : roomState.selectedGame === "hors_sujet"
       ? {
           drawTime: Number($("hsDrawTime").value)
+        }
+      : roomState.selectedGame === "top_croquis"
+      ? {
+          drawTime: Number($("tcDrawTime").value),
+          rateTime: Number($("tcRateTime").value)
         }
       : {
           undercoverCount: Number($("ucCount").value),
@@ -328,6 +346,58 @@ $("btnHsPlayAgain").addEventListener("click", () => {
   socket.emit("game:returnToLobby");
 });
 $("btnHsBackLobby").addEventListener("click", () => {
+  socket.emit("game:returnToLobby");
+});
+
+// --- Actions Top Croquis ---
+$("tcToolbar").querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
+  btn.addEventListener("click", () => tcDrawer.setTool(btn.dataset.tool));
+});
+$("tcToolbar").querySelectorAll(".size-btn[data-size]").forEach((btn) => {
+  btn.addEventListener("click", () => tcDrawer.setSize(btn.dataset.size));
+});
+$("btnTcUndo").addEventListener("click", () => tcDrawer.undo());
+$("btnTcRedo").addEventListener("click", () => tcDrawer.redo());
+$("btnTcClearCanvas").addEventListener("click", () => tcDrawer.clear(true));
+
+$("btnTcRandomTheme").addEventListener("click", () => {
+  socket.emit("topCroquis:randomTheme", (theme) => {
+    if (theme) $("tcThemeInput").value = theme;
+  });
+});
+
+$("btnTcSubmitTheme").addEventListener("click", () => {
+  const txt = $("tcThemeInput").value.trim();
+  if (!txt) {
+    showToast("Écris un thème ou clique sur 🎲 Idée !", "error");
+    return;
+  }
+  socket.emit("topCroquis:submitTheme", { text: txt });
+});
+
+$("tcThemeInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $("btnTcSubmitTheme").click();
+  }
+});
+
+$("btnTcSubmitDrawing").addEventListener("click", () => {
+  socket.emit("topCroquis:submitDrawing", { content: tcDrawer.exportDataUrl() });
+});
+
+$("tcStarPicker").querySelectorAll(".star-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const stars = Number(btn.dataset.star);
+    if (!stars) return;
+    socket.emit("topCroquis:rate", { stars });
+  });
+});
+
+$("btnTcPlayAgain").addEventListener("click", () => {
+  socket.emit("game:returnToLobby");
+});
+$("btnTcBackLobby").addEventListener("click", () => {
   socket.emit("game:returnToLobby");
 });
 
@@ -416,8 +486,10 @@ socket.on("room:state", (state) => {
   if (!state.inGame || !state.game) {
     stopGarticTimer();
     stopHsTimer();
+    stopTcTimer();
     lastGarticRoundKey = "";
     lastHsGameStarted = false;
+    lastTcGameStarted = false;
     showView("viewLobby", "lobby");
     renderLobby(state);
     return;
@@ -425,15 +497,18 @@ socket.on("room:state", (state) => {
 
   if (state.game.gameType === "gartic") {
     stopHsTimer();
+    stopTcTimer();
     showView("viewGartic", "gartic");
     renderGartic(state);
   } else if (state.game.gameType === "undercover") {
     stopGarticTimer();
     stopHsTimer();
+    stopTcTimer();
     showView("viewUndercover", "undercover");
     renderUndercover(state);
   } else if (state.game.gameType === "hors_sujet") {
     stopGarticTimer();
+    stopTcTimer();
     const hsTheme =
       state.game.phase === "theme_reveal"
         ? "cf-theme"
@@ -442,6 +517,19 @@ socket.on("room:state", (state) => {
         : "cf-gallery";
     showView("viewHorsSujet", hsTheme);
     renderHorsSujet(state);
+  } else if (state.game.gameType === "top_croquis") {
+    stopGarticTimer();
+    stopHsTimer();
+    const tcTheme =
+      state.game.phase === "choose_theme"
+        ? "tc-theme"
+        : state.game.phase === "draw"
+        ? "tc-draw"
+        : state.game.phase === "rate"
+        ? "tc-rate"
+        : "tc-podium";
+    showView("viewTopCroquis", tcTheme);
+    renderTopCroquis(state);
   }
 });
 
@@ -475,13 +563,16 @@ function renderLobby(state) {
   $("switchGartic").classList.toggle("active", state.selectedGame === "gartic");
   $("switchUndercover").classList.toggle("active", state.selectedGame === "undercover");
   $("switchHorsSujet").classList.toggle("active", state.selectedGame === "hors_sujet");
+  $("switchTopCroquis").classList.toggle("active", state.selectedGame === "top_croquis");
   $("switchGartic").disabled = !isHost;
   $("switchUndercover").disabled = !isHost;
   $("switchHorsSujet").disabled = !isHost;
+  $("switchTopCroquis").disabled = !isHost;
 
   $("settingsGartic").classList.toggle("hidden", state.selectedGame !== "gartic");
   $("settingsUndercover").classList.toggle("hidden", state.selectedGame !== "undercover");
   $("settingsHorsSujet").classList.toggle("hidden", state.selectedGame !== "hors_sujet");
+  $("settingsTopCroquis").classList.toggle("hidden", state.selectedGame !== "top_croquis");
   $("btnAddBot").classList.toggle("hidden", !isHost);
   $("btnStartGame").classList.toggle("hidden", !isHost);
   $("waitingHostMsg").classList.toggle("hidden", isHost);
@@ -532,6 +623,11 @@ function updateGarticTimer(endsAt, phase, hasSubmitted) {
     return;
   }
   timerEl.classList.remove("hidden");
+  if (!endsAt) {
+    timerEl.textContent = "∞ Illimité";
+    timerEl.classList.remove("urgent");
+    return;
+  }
 
   const tick = () => {
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
@@ -906,6 +1002,11 @@ function updateHsTimer(endsAt, phase, hasDrawn) {
     return;
   }
   timerEl.classList.remove("hidden");
+  if (!endsAt) {
+    timerEl.textContent = "∞ Illimité";
+    timerEl.classList.remove("urgent");
+    return;
+  }
 
   const tick = () => {
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
@@ -1127,6 +1228,185 @@ function renderHorsSujet(state) {
         socket.emit("horsSujet:vote", { targetId: btn.dataset.hsVote });
       });
     });
+  }
+}
+
+// --- Rendu Top Croquis ---
+let tcAutoSubmitted = false;
+
+function stopTcTimer() {
+  if (tcTimerInterval) {
+    clearInterval(tcTimerInterval);
+    tcTimerInterval = null;
+  }
+}
+
+function updateTcTimer(endsAt, phase, hasDrawn) {
+  stopTcTimer();
+  const timerEl = $("tcTimer");
+  if (phase !== "draw" && phase !== "rate") {
+    timerEl.classList.add("hidden");
+    return;
+  }
+  timerEl.classList.remove("hidden");
+
+  if (!endsAt) {
+    timerEl.textContent = "∞ Illimité";
+    timerEl.classList.remove("urgent");
+    return;
+  }
+
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    timerEl.textContent = `⏱️ ${left}s`;
+    timerEl.classList.toggle("urgent", left <= 5);
+    if (phase === "draw" && left <= 1 && !hasDrawn && !tcAutoSubmitted) {
+      tcAutoSubmitted = true;
+      stopTcTimer();
+      socket.emit("topCroquis:submitDrawing", { content: tcDrawer.exportDataUrl() });
+    }
+  };
+  tick();
+  tcTimerInterval = setInterval(tick, 400);
+}
+
+function renderTopCroquis(state) {
+  const g = state.game;
+  const isHost = state.hostId === socket.id;
+
+  $("btnTcBackLobby").classList.toggle("hidden", !isHost);
+  updateTcTimer(g.endsAt, g.phase, g.hasDrawn);
+
+  $("tcChooseThemePhase").classList.add("hidden");
+  $("tcDrawPhase").classList.add("hidden");
+  $("tcWaitingPhase").classList.add("hidden");
+  $("tcRatePhase").classList.add("hidden");
+  $("tcPodiumPhase").classList.add("hidden");
+
+  // ÉCRAN 1 : Un joueur aléatoire choisit le thème
+  if (g.phase === "choose_theme") {
+    lastTcGameStarted = false;
+    tcAutoSubmitted = false;
+    $("tcChooseThemePhase").classList.remove("hidden");
+    $("tcProgress").classList.add("hidden");
+    $("tcStatusText").textContent = `${g.chooserName} choisit le thème !`;
+
+    $("tcChooserEmoji").textContent = g.chooserAvatar || "🎨";
+    if (g.isChooser) {
+      $("tcChooserTitle").textContent = "C'est toi qui choisis le thème ! 🎯";
+      $("tcChooserSub").textContent = "Invente n'importe quel thème (ou clique sur 🎲 Idée), puis tout le monde va le dessiner !";
+      $("tcChooserFormWrap").classList.remove("hidden");
+    } else {
+      $("tcChooserTitle").textContent = `${g.chooserName} choisit le thème…`;
+      $("tcChooserSub").textContent = "Prépare tes crayons, le concours démarre dès qu'il valide !";
+      $("tcChooserFormWrap").classList.add("hidden");
+    }
+    return;
+  }
+
+  // ÉCRAN 2 : Dessin sur le carnet
+  if (g.phase === "draw") {
+    $("tcProgress").classList.remove("hidden");
+    $("tcProgress").textContent = `${g.drawnCount}/${g.totalPlayers} dessins`;
+
+    if (g.hasDrawn) {
+      $("tcStatusText").textContent = "En attente des autres artistes…";
+      $("tcWaitingPhase").classList.remove("hidden");
+      $("tcWaitingSub").textContent = `${g.drawnCount} sur ${g.totalPlayers} joueurs ont terminé leur chef-d'œuvre.`;
+      return;
+    }
+
+    $("tcDrawPhase").classList.remove("hidden");
+    $("tcStatusText").textContent = "À vos carnets ! Fais le plus beau dessin !";
+    $("tcThemeToDraw").textContent = g.theme || "...";
+    if (!lastTcGameStarted) {
+      tcDrawer.clear(false);
+      tcDrawer.setTool("brush");
+      tcAutoSubmitted = false;
+      lastTcGameStarted = true;
+    }
+    return;
+  }
+
+  // ÉCRAN 3 : Notation 1 par 1 sur 5 étoiles (10s)
+  if (g.phase === "rate" && g.currentDrawing) {
+    const cur = g.currentDrawing;
+    $("tcRatePhase").classList.remove("hidden");
+    $("tcProgress").classList.remove("hidden");
+    $("tcProgress").textContent = `${cur.ratedCount}/${cur.eligibleCount} notes`;
+    $("tcStatusText").textContent = `Notation en cours (${g.rateIndex + 1}/${g.rateTotal})`;
+    $("tcRateCounter").textContent = `Dessin ${g.rateIndex + 1} / ${g.rateTotal} • Thème : ${g.theme}`;
+    $("tcRateAuthorTitle").textContent = `${cur.avatar} Dessin de ${cur.name}`;
+    $("tcRateImage").src = cur.drawing || "";
+
+    const starBtns = $("tcStarPicker").querySelectorAll(".star-btn");
+    if (cur.isMine) {
+      $("tcRateHint").textContent = "✨ C'est ton dessin ! Les autres joueurs sont en train de le noter…";
+      starBtns.forEach((b) => {
+        b.disabled = true;
+        b.classList.remove("lit");
+      });
+    } else {
+      $("tcRateHint").textContent = cur.myRating
+        ? `Tu as donné ${cur.myRating} / 5 étoiles ! (Tu peux encore changer avant la fin du chrono)`
+        : "Note ce dessin de 1 à 5 étoiles !";
+      starBtns.forEach((b) => {
+        b.disabled = false;
+        b.classList.toggle("lit", Number(b.dataset.star) <= cur.myRating);
+      });
+    }
+    $("tcRateProgress").textContent = `${cur.ratedCount} / ${cur.eligibleCount} joueurs ont noté`;
+    return;
+  }
+
+  // ÉCRAN 4 : Grand Podium 🥇 🥈 🥉
+  if (g.phase === "podium") {
+    $("tcPodiumPhase").classList.remove("hidden");
+    $("tcProgress").classList.add("hidden");
+    $("tcStatusText").textContent = "🏆 Voici les gagnants de Top Croquis !";
+    $("tcPodiumTheme").textContent = g.theme || "...";
+    $("btnTcPlayAgain").classList.toggle("hidden", !isHost);
+
+    const list = g.podium || [];
+    const top3 = list.slice(0, 3);
+    const medals = ["🥇 1er", "🥈 2e", "🥉 3e"];
+
+    $("tcPodiumStage").innerHTML = top3
+      .map(
+        (item, idx) => `
+        <div class="podium-col place-${idx + 1}">
+          <div class="podium-art-card">
+            <img src="${item.drawing || ""}" alt="Dessin de ${escapeHtml(item.name)}" />
+            <div class="podium-player-bar">
+              <span>${escapeHtml(item.avatar)} ${escapeHtml(item.name)}</span>
+              <span class="podium-score">${item.average.toFixed(1)} ⭐</span>
+            </div>
+          </div>
+          <div class="podium-step">${medals[idx]}</div>
+        </div>
+      `
+      )
+      .join("");
+
+    const others = list.slice(3);
+    $("tcOthersCard").classList.toggle("hidden", others.length === 0);
+    if (others.length > 0) {
+      $("tcOthersGrid").innerHTML = others
+        .map(
+          (item, i) => `
+          <div class="hs-drawing-card">
+            <img src="${item.drawing || ""}" alt="Dessin de ${escapeHtml(item.name)}" />
+            <div class="hs-drawing-footer">
+              <div class="hs-drawing-author">
+                <span>#${i + 4} ${escapeHtml(item.avatar)} ${escapeHtml(item.name)}</span>
+                <span class="podium-score">${item.average.toFixed(1)} ⭐</span>
+              </div>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
   }
 }
 

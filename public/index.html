@@ -3,7 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>MimiParty — Téléphone Dessiné, Undercover & Crayon Fantôme</title>
+  <title>MimiParty — Jeux de Dessin & Soirée Gratuits (Téléphone Dessiné, Crayon Fantôme, Top Croquis, Undercover)</title>
+  <meta name="description" content="MimiParty : joue gratuitement en ligne entre amis sur téléphone ou PC à 4 jeux de soirée — Téléphone Dessiné (style Gartic Phone), Crayon Fantôme, Top Croquis (concours 5 étoiles & podium) et Undercover." />
+  <meta name="keywords" content="MimiParty, jeu de dessin en ligne, gartic phone gratuit, undercover en ligne, jeu entre amis, jeu de soirée gratuit, Crayon Fantôme, Top Croquis" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="MimiParty — 4 Jeux de Soirée Gratuits entre Amis" />
+  <meta property="og:description" content="Dessine, bluffe, note sur 5 étoiles et rigole entre amis sur Téléphone Dessiné, Crayon Fantôme, Top Croquis et Undercover !" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "MimiParty",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Web",
+    "inLanguage": "fr",
+    "isAccessibleForFree": true,
+    "description": "Site gratuit de jeux de soirée multijoueur : Téléphone Dessiné, Crayon Fantôme, Top Croquis et Undercover."
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
@@ -41,7 +61,7 @@
       </div>
 
       <div class="hero">
-        <span class="hero-badge">✨ 3 Jeux de Soirée Gratuits • Mobile & PC</span>
+        <span class="hero-badge">✨ 4 Jeux de Soirée Gratuits • Mobile & PC</span>
         <h1>Dessine, bluffe et rigole entre amis !</h1>
         <p class="hero-sub">
           Choisis ton pseudo, crée un salon et partage le code à 4 lettres !
@@ -120,6 +140,27 @@
             </div>
           </div>
 
+          <div class="card game-card game-tc">
+            <div class="game-card-header">
+              <div class="game-icon icon-yellow">🏆</div>
+              <div>
+                <span class="pill pill-yellow">Concours 5 étoiles</span>
+                <h3>Top Croquis</h3>
+              </div>
+            </div>
+            <p>
+              Un joueur choisi au hasard invente un <strong>thème</strong>, tout le monde le dessine sur son carnet,
+              puis chaque dessin passe à l'écran pour être <strong>noté sur 5 étoiles</strong> jusqu'au grand <strong>podium 🥇🥈🥉</strong> !
+            </p>
+            <div class="game-meta">
+              <span>👥 2 à 12 joueurs</span>
+              <span>⭐ Notation 10s + Podium des 3 meilleurs</span>
+            </div>
+            <div class="game-actions">
+              <button class="btn btn-yellow btn-lg" id="btnCreateTopCroquis">Créer un salon</button>
+            </div>
+          </div>
+
           <div class="card game-card game-undercover">
             <div class="game-card-header">
               <div class="game-icon icon-cyan">🕵️</div>
@@ -166,7 +207,7 @@
               <h3>🎮 Choisir le jeu</h3>
               <span id="hostBadgeInfo" class="muted-small"></span>
             </div>
-            <div class="game-switcher game-switcher-3">
+            <div class="game-switcher game-switcher-4">
               <button class="switch-card" id="switchGartic" data-game="gartic">
                 <span class="switch-icon">🖍️</span>
                 <div>
@@ -179,6 +220,13 @@
                 <div>
                   <strong>Crayon Fantôme</strong>
                   <small>Thème secret + imposteur</small>
+                </div>
+              </button>
+              <button class="switch-card" id="switchTopCroquis" data-game="top_croquis">
+                <span class="switch-icon">🏆</span>
+                <div>
+                  <strong>Top Croquis</strong>
+                  <small>5 étoiles & podium</small>
                 </div>
               </button>
               <button class="switch-card" id="switchUndercover" data-game="undercover">
@@ -197,16 +245,24 @@
                 <select id="garticWriteTime">
                   <option value="30">30 secondes</option>
                   <option value="45" selected>45 secondes</option>
-                  <option value="60">60 secondes</option>
+                  <option value="60">1 minute</option>
+                  <option value="90">1 min 30</option>
+                  <option value="120">2 minutes</option>
                 </select>
               </div>
               <div class="setting-item">
                 <label for="garticDrawTime">🎨 Temps de dessin</label>
                 <select id="garticDrawTime">
-                  <option value="60">60 secondes</option>
-                  <option value="75" selected>75 secondes</option>
-                  <option value="90">90 secondes</option>
+                  <option value="30">30 secondes (Rapide ⚡)</option>
+                  <option value="45">45 secondes</option>
+                  <option value="60">1 minute</option>
+                  <option value="75" selected>1 min 15</option>
+                  <option value="90">1 min 30</option>
                   <option value="120">2 minutes</option>
+                  <option value="180">3 minutes</option>
+                  <option value="300">5 minutes</option>
+                  <option value="600">10 minutes</option>
+                  <option value="0">∞ Illimité (autant qu'on veut)</option>
                 </select>
               </div>
             </div>
@@ -234,11 +290,42 @@
               <div class="setting-item">
                 <label for="hsDrawTime">🎨 Temps de dessin</label>
                 <select id="hsDrawTime">
+                  <option value="30">30 secondes (Rapide ⚡)</option>
                   <option value="45">45 secondes</option>
-                  <option value="60">60 secondes</option>
-                  <option value="75" selected>75 secondes</option>
-                  <option value="90">90 secondes</option>
+                  <option value="60">1 minute</option>
+                  <option value="75" selected>1 min 15</option>
+                  <option value="90">1 min 30</option>
                   <option value="120">2 minutes</option>
+                  <option value="180">3 minutes</option>
+                  <option value="300">5 minutes</option>
+                  <option value="600">10 minutes</option>
+                  <option value="0">∞ Illimité (autant qu'on veut)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Options Top Croquis -->
+            <div id="settingsTopCroquis" class="settings-box hidden">
+              <div class="setting-item">
+                <label for="tcDrawTime">🎨 Temps de dessin</label>
+                <select id="tcDrawTime">
+                  <option value="30">30 secondes (Rapide ⚡)</option>
+                  <option value="45">45 secondes</option>
+                  <option value="60">1 minute</option>
+                  <option value="90" selected>1 min 30</option>
+                  <option value="120">2 minutes</option>
+                  <option value="180">3 minutes</option>
+                  <option value="300">5 minutes</option>
+                  <option value="600">10 minutes</option>
+                  <option value="0">∞ Illimité (autant qu'on veut)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="tcRateTime">⭐ Temps pour noter chaque dessin</label>
+                <select id="tcRateTime">
+                  <option value="10" selected>10 secondes</option>
+                  <option value="15">15 secondes</option>
+                  <option value="20">20 secondes</option>
                 </select>
               </div>
             </div>
@@ -601,6 +688,120 @@
           </p>
           <div class="hs-vote-list" id="hsVoteList"></div>
         </aside>
+      </div>
+    </section>
+
+    <!-- VUE 7 : JEU TOP CROQUIS (CHOIX THÈME -> CARNET -> NOTATION 5 ÉTOILES -> PODIUM) -->
+    <section id="viewTopCroquis" class="view">
+      <div class="game-top-bar card">
+        <div class="game-top-left">
+          <span class="pill pill-yellow">🏆 Top Croquis</span>
+          <span class="status-text" id="tcStatusText">Un joueur choisit le thème…</span>
+        </div>
+        <div class="game-top-right">
+          <div class="timer-pill" id="tcTimer">⏱️ --s</div>
+          <span class="progress-pill" id="tcProgress">0/0 prêts</span>
+          <button class="btn btn-sm btn-danger-ghost hidden" id="btnTcBackLobby">Lobby</button>
+        </div>
+      </div>
+
+      <!-- ÉCRAN 1 : CHOIX DU THÈME PAR UN JOUEUR ALÉATOIRE -->
+      <div id="tcChooseThemePhase" class="card center-card theme-reveal-card hidden">
+        <div class="big-emoji" id="tcChooserEmoji">🎲</div>
+        <span class="pill pill-yellow">CHOIX DU THÈME</span>
+        <h2 id="tcChooserTitle">...</h2>
+        <p class="muted-center" id="tcChooserSub"></p>
+        <div id="tcChooserFormWrap" class="hidden" style="width:100%;max-width:540px;display:flex;flex-direction:column;gap:12px;align-items:center;">
+          <div class="prompt-input-row">
+            <input type="text" id="tcThemeInput" maxlength="80" placeholder="Ex : Une licorne astronaute, Un château..." autocomplete="off" />
+            <button type="button" class="btn btn-yellow" id="btnTcRandomTheme" title="Idée aléatoire">🎲 Idée</button>
+          </div>
+          <button class="btn btn-green btn-xl" id="btnTcSubmitTheme">🚀 Lancer le dessin pour tous !</button>
+        </div>
+      </div>
+
+      <!-- ÉCRAN 2 : DESSIN SUR LE CARNET -->
+      <div id="tcDrawPhase" class="draw-stage hidden">
+        <div class="draw-prompt-banner card">
+          <span class="muted-label">THÈME DU CONCOURS :</span>
+          <strong id="tcThemeToDraw">...</strong>
+        </div>
+
+        <div class="sketchbook-workspace">
+          <div class="draw-toolbar card" id="tcToolbar">
+            <div class="tool-group">
+              <button class="tool-btn active" data-tool="brush" title="Pinceau">🖌️</button>
+              <button class="tool-btn" data-tool="line" title="Ligne droite">📏</button>
+              <button class="tool-btn" data-tool="rect" title="Rectangle">⬜</button>
+              <button class="tool-btn" data-tool="circle" title="Cercle">⭕</button>
+              <button class="tool-btn" data-tool="fill" title="Pot de peinture">🪣</button>
+              <button class="tool-btn" data-tool="eraser" title="Gomme">🧽</button>
+            </div>
+            <div class="tool-group">
+              <button class="size-btn" data-size="4" title="Fin"><span style="width:6px;height:6px"></span></button>
+              <button class="size-btn active" data-size="10" title="Moyen"><span style="width:12px;height:12px"></span></button>
+              <button class="size-btn" data-size="22" title="Épais"><span style="width:18px;height:18px"></span></button>
+              <button class="size-btn" data-size="38" title="Géant"><span style="width:24px;height:24px"></span></button>
+            </div>
+            <div class="color-palette" id="tcColorPalette"></div>
+            <div class="tool-group">
+              <button class="tool-btn" id="btnTcUndo" title="Annuler">↩️</button>
+              <button class="tool-btn" id="btnTcRedo" title="Refaire">↪️</button>
+              <button class="tool-btn" id="btnTcClearCanvas" title="Tout effacer">🗑️</button>
+            </div>
+          </div>
+
+          <div class="sketchbook-frame">
+            <div class="sketchbook-spirals" aria-hidden="true"></div>
+            <canvas id="tcDrawCanvas" width="800" height="500"></canvas>
+          </div>
+        </div>
+
+        <div class="draw-footer">
+          <button class="btn btn-green btn-lg" id="btnTcSubmitDrawing">✅ Terminer mon dessin</button>
+        </div>
+      </div>
+
+      <!-- Attente des autres artistes -->
+      <div id="tcWaitingPhase" class="card center-card hidden">
+        <div class="spinner-emoji">🎨</div>
+        <h2>Chef-d'œuvre envoyé !</h2>
+        <p class="muted-center" id="tcWaitingSub">En attente des autres artistes…</p>
+      </div>
+
+      <!-- ÉCRAN 3 : NOTATION 1 PAR 1 SUR 5 ÉTOILES -->
+      <div id="tcRatePhase" class="card center-card tc-rate-card hidden">
+        <span class="pill pill-purple" id="tcRateCounter">Dessin 1 / 4</span>
+        <h2 id="tcRateAuthorTitle">Dessin de ...</h2>
+        <div class="tc-rate-image-wrap">
+          <img id="tcRateImage" alt="Dessin à noter" />
+        </div>
+        <div id="tcStarBox" class="tc-star-box">
+          <p class="muted-small" id="tcRateHint">Note ce dessin de 1 à 5 étoiles !</p>
+          <div class="star-picker" id="tcStarPicker">
+            <button type="button" class="star-btn" data-star="1" aria-label="1 étoile">★</button>
+            <button type="button" class="star-btn" data-star="2" aria-label="2 étoiles">★</button>
+            <button type="button" class="star-btn" data-star="3" aria-label="3 étoiles">★</button>
+            <button type="button" class="star-btn" data-star="4" aria-label="4 étoiles">★</button>
+            <button type="button" class="star-btn" data-star="5" aria-label="5 étoiles">★</button>
+          </div>
+          <p class="muted-small" id="tcRateProgress"></p>
+        </div>
+      </div>
+
+      <!-- ÉCRAN 4 : GRAND PODIUM DES 3 MEILLEURS -->
+      <div id="tcPodiumPhase" class="tc-podium-wrap hidden">
+        <div class="card center-card" style="max-width:100%;margin-bottom:18px;">
+          <span class="pill pill-yellow">🏆 RÉSULTATS DU CONCOURS</span>
+          <h2>Le Podium — Thème : <span id="tcPodiumTheme" style="color:#7c3aed">...</span></h2>
+          <div id="tcPodiumStage" class="podium-stage"></div>
+          <button class="btn btn-purple btn-lg hidden" id="btnTcPlayAgain">🔄 Retour au salon</button>
+        </div>
+
+        <div id="tcOthersCard" class="card hidden">
+          <h3 style="margin-bottom:12px;">🎨 Tous les autres dessins</h3>
+          <div id="tcOthersGrid" class="hs-gallery-grid"></div>
+        </div>
       </div>
     </section>
   </main>

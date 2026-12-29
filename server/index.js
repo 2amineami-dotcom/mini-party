@@ -7,7 +7,8 @@ import { fileURLToPath } from "url";
 import { GarticEngine } from "./garticEngine.js";
 import { UndercoverEngine } from "./undercoverEngine.js";
 import { HorsSujetEngine } from "./horsSujetEngine.js";
-import { BOT_NAMES, GARTIC_PROMPTS, pickRandom } from "./words.js";
+import { TopCroquisEngine } from "./topCroquisEngine.js";
+import { BOT_NAMES, GARTIC_PROMPTS, HORS_SUJET_TOPICS, pickRandom } from "./words.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -231,7 +232,7 @@ io.on("connection", (socket) => {
     const code = generateRoomCode();
     const cleanName = sanitizeText(name, 18) || "Joueur";
     const chosenAvatar = AVATARS.includes(avatar) ? avatar : pickRandom(AVATARS);
-    const selectedGame = ["gartic", "undercover", "hors_sujet"].includes(game) ? game : "gartic";
+    const selectedGame = ["gartic", "undercover", "hors_sujet", "top_croquis"].includes(game) ? game : "gartic";
 
     const room = {
       code,
@@ -304,7 +305,7 @@ io.on("connection", (socket) => {
   socket.on("room:selectGame", ({ game }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id || room.engine) return;
-    if (["gartic", "undercover", "hors_sujet"].includes(game)) {
+    if (["gartic", "undercover", "hors_sujet", "top_croquis"].includes(game)) {
       room.selectedGame = game;
       broadcastRoom(room);
     }
@@ -354,13 +355,15 @@ io.on("connection", (socket) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id) return;
 
-    const minPlayers = room.selectedGame === "gartic" ? 2 : 3;
+    const minPlayers = room.selectedGame === "gartic" || room.selectedGame === "top_croquis" ? 2 : 3;
     if (room.players.length < minPlayers) {
       const gameLabel =
         room.selectedGame === "undercover"
           ? "Undercover"
           : room.selectedGame === "hors_sujet"
           ? "Crayon Fantôme"
+          : room.selectedGame === "top_croquis"
+          ? "Top Croquis"
           : "Téléphone Dessiné";
       return cb?.({
         ok: false,
@@ -375,8 +378,10 @@ io.on("connection", (socket) => {
       room.engine = new GarticEngine(room, triggerBroadcast);
     } else if (room.selectedGame === "undercover") {
       room.engine = new UndercoverEngine(room, triggerBroadcast);
-    } else {
+    } else if (room.selectedGame === "hors_sujet") {
       room.engine = new HorsSujetEngine(room, triggerBroadcast);
+    } else {
+      room.engine = new TopCroquisEngine(room, triggerBroadcast);
     }
 
     room.engine.start(settings);
@@ -472,6 +477,30 @@ io.on("connection", (socket) => {
     room.engine.submitImposterGuess(socket.id, guess);
   });
 
+  // --- Actions Top Croquis ---
+  socket.on("topCroquis:randomTheme", (cb) => {
+    cb?.(pickRandom(HORS_SUJET_TOPICS));
+  });
+
+  socket.on("topCroquis:submitTheme", ({ text }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof TopCroquisEngine)) return;
+    room.engine.submitTheme(socket.id, sanitizeText(text, 80));
+  });
+
+  socket.on("topCroquis:submitDrawing", ({ content }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof TopCroquisEngine)) return;
+    if (!isValidDrawing(content)) return;
+    room.engine.submitDrawing(socket.id, content);
+  });
+
+  socket.on("topCroquis:rate", ({ stars }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !(room.engine instanceof TopCroquisEngine)) return;
+    room.engine.submitRating(socket.id, stars);
+  });
+
   socket.on("disconnect", () => {
     leaveCurrentRoom(socket);
   });
@@ -482,6 +511,20 @@ app.get("/api/undercover-words", (_req, res) => {
   import("./words.js").then(({ UNDERCOVER_PAIRS }) => {
     res.json({ pairs: UNDERCOVER_PAIRS });
   });
+});
+
+// Sitemap XML dynamique pour le référencement Google (SEO)
+app.get("/sitemap.xml", (req, res) => {
+  const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
+  const baseUrl = `${proto}://${req.headers.host}`;
+  res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${baseUrl}/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`);
 });
 
 const PORT = process.env.PORT || 3000;

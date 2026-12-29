@@ -41,9 +41,11 @@ export class GarticEngine {
 
   start(settings = {}) {
     this.clearTimer();
+    const rawDraw = Number(settings.drawTime);
+    const drawTime = rawDraw === 0 ? 0 : Math.min(600, Math.max(30, rawDraw || 75));
     this.settings = {
-      writeTime: Number(settings.writeTime) || 45,
-      drawTime: Number(settings.drawTime) || 75
+      writeTime: Math.min(180, Math.max(20, Number(settings.writeTime) || 45)),
+      drawTime
     };
 
     const players = this.room.players;
@@ -77,15 +79,20 @@ export class GarticEngine {
     this.submitted.clear();
     this.phase = this.getPhaseForRound(this.round);
     const duration = this.phase === "draw" ? this.settings.drawTime : this.settings.writeTime;
-    this.endsAt = Date.now() + duration * 1000;
 
     // Les bots soumettent automatiquement après 1.5s
     this.scheduleBotSubmissions();
 
-    // +3s de marge pour laisser l'auto-envoi des téléphones arriver avant de clôturer
-    this.timer = setTimeout(() => {
-      this.forceFinishRound();
-    }, (duration + 3) * 1000);
+    if (duration > 0) {
+      this.endsAt = Date.now() + duration * 1000;
+      // +3s de marge pour laisser l'auto-envoi des téléphones arriver avant de clôturer
+      this.timer = setTimeout(() => {
+        this.forceFinishRound();
+      }, (duration + 3) * 1000);
+    } else {
+      // Temps illimité pour le dessin !
+      this.endsAt = 0;
+    }
 
     this.broadcast();
   }

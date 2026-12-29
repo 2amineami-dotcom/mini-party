@@ -55,9 +55,9 @@ export class HorsSujetEngine {
 
   start(settings = {}) {
     this.clearTimer();
-    this.settings = {
-      drawTime: Math.min(180, Math.max(30, Number(settings.drawTime) || 75))
-    };
+    const rawDraw = Number(settings.drawTime);
+    const drawTime = rawDraw === 0 ? 0 : Math.min(600, Math.max(30, rawDraw || 75));
+    this.settings = { drawTime };
 
     const players = this.room.players;
     this.subject = pickRandom(HORS_SUJET_TOPICS);
@@ -105,7 +105,6 @@ export class HorsSujetEngine {
   startDrawPhase() {
     this.clearTimer();
     this.phase = "draw";
-    this.endsAt = Date.now() + this.settings.drawTime * 1000;
 
     // Les bots dessinent automatiquement après quelques secondes
     this.room.players.forEach((p) => {
@@ -117,10 +116,16 @@ export class HorsSujetEngine {
       }, 2000 + Math.random() * 2500);
     });
 
-    // +3.5 secondes de marge côté serveur pour laisser l'auto-envoi des téléphones arriver sans jamais écraser un vrai dessin !
-    this.timer = setTimeout(() => {
-      this.forceFinishDrawing();
-    }, (this.settings.drawTime + 3.5) * 1000);
+    if (this.settings.drawTime > 0) {
+      this.endsAt = Date.now() + this.settings.drawTime * 1000;
+      // +3.5 secondes de marge côté serveur pour laisser l'auto-envoi des téléphones arriver sans jamais écraser un vrai dessin !
+      this.timer = setTimeout(() => {
+        this.forceFinishDrawing();
+      }, (this.settings.drawTime + 3.5) * 1000);
+    } else {
+      // Temps illimité !
+      this.endsAt = 0;
+    }
 
     this.broadcast();
   }

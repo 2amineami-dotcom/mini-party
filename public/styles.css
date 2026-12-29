@@ -266,11 +266,14 @@ h1, h2, h3, .brand-name {
   gap: 6px;
 }
 .avatar-opt {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
   aspect-ratio: 1;
   border-radius: 12px;
   border: 2px solid transparent;
   background: #f1f5f9;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   cursor: pointer;
   display: grid;
   place-items: center;

@@ -26,6 +26,20 @@
 
     <!-- VUE 1 : ACCUEIL -->
     <section id="viewHome" class="view active">
+      <!-- Bannière d'invitation directe quand on ouvre un lien ?room=CODE -->
+      <div id="inviteBanner" class="card invite-banner hidden">
+        <div class="invite-banner-left">
+          <span class="pill pill-yellow">🎉 INVITATION REÇUE</span>
+          <h2>Tu es invité dans le salon <strong id="inviteBannerCode">----</strong> !</h2>
+          <p class="muted-small" style="margin:4px 0 0;">Choisis ton pseudo (ou garde celui-ci) et entre directement dans la partie :</p>
+        </div>
+        <div class="invite-banner-actions">
+          <input id="inviteNameInput" type="text" maxlength="18" placeholder="Ton pseudo..." />
+          <button type="button" class="btn btn-green btn-lg" id="btnDirectJoin">🚀 Entrer dans la partie</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnCancelInvite">✕</button>
+        </div>
+      </div>
+
       <div class="hero">
         <span class="hero-badge">✨ 3 Jeux de Soirée Gratuits • Mobile & PC</span>
         <h1>Dessine, bluffe et rigole entre amis !</h1>
@@ -137,10 +151,11 @@
         <div class="lobby-main">
           <div class="card lobby-header-card">
             <div>
-              <span class="muted-label">CODE DU SALON À PARTAGER</span>
+              <span class="muted-label">INVITER DES AMIS (LIEN DIRECT OU CODE)</span>
               <div class="room-code-display">
                 <span id="lobbyCode">----</span>
-                <button class="btn btn-sm btn-yellow" id="btnCopyLink">📋 Copier le lien</button>
+                <button class="btn btn-sm btn-green" id="btnShareInvite">📲 Partager le lien</button>
+                <button class="btn btn-sm btn-yellow" id="btnCopyLink">📋 Copier</button>
               </div>
             </div>
             <button class="btn btn-sm btn-danger-ghost" id="btnLeaveRoom">Quitter</button>

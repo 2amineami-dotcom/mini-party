@@ -46,6 +46,31 @@ const drawer = new CanvasDrawer($("drawCanvas"), $("colorPalette"), $("garticToo
 const hsDrawer = new CanvasDrawer($("hsDrawCanvas"), $("hsColorPalette"), $("hsToolbar"));
 const localUc = new LocalUndercover($("localUcRoot"), showToast);
 
+let pendingInviteCode = null;
+
+function joinRoomByCode(code, customName) {
+  const cleanCode = String(code || "").trim().toUpperCase();
+  if (cleanCode.length !== 4) {
+    showToast("Code de salon invalide !", "error");
+    return;
+  }
+  const name = (customName ?? $("playerNameInput").value).trim() || "Joueur";
+  localStorage.setItem("mimi_name", name);
+  $("playerNameInput").value = name;
+  socket.emit("room:join", { code: cleanCode, name, avatar: selectedAvatar }, (res) => {
+    if (!res?.ok) {
+      showToast(res?.error || "Impossible de rejoindre ce salon", "error");
+      // Si le salon n'existe plus, on ferme la bannière d'invitation
+      $("inviteBanner").classList.add("hidden");
+      pendingInviteCode = null;
+      window.history.replaceState({}, "", "/");
+    } else {
+      $("inviteBanner").classList.add("hidden");
+      pendingInviteCode = null;
+    }
+  });
+}
+
 // --- Initialisation Profil & Accueil ---
 function initProfile() {
   const savedName = localStorage.getItem("mimi_name") || "";
@@ -69,13 +94,47 @@ function initProfile() {
     grid.appendChild(btn);
   });
 
-  // Vérifie si un code de salon est dans l'URL (?room=ABCD)
+  // Lien d'invitation directe (?room=ABCD) : entrée automatique ou en 1 clic !
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get("room");
   if (urlRoom) {
-    $("roomCodeInput").value = urlRoom.toUpperCase().slice(0, 4);
+    const cleanCode = urlRoom.trim().toUpperCase().slice(0, 4);
+    $("roomCodeInput").value = cleanCode;
+    if (cleanCode.length === 4) {
+      if (savedName.trim().length > 0) {
+        // Joueur déjà connu : entre DIRECTEMENT dans la partie dès la connexion !
+        const doAutoJoin = () => joinRoomByCode(cleanCode, savedName);
+        if (socket.connected) doAutoJoin();
+        else socket.once("connect", doAutoJoin);
+      } else {
+        // Nouveau joueur : affiche la bannière d'invitation directe (pas besoin de taper le code !)
+        pendingInviteCode = cleanCode;
+        $("inviteBannerCode").textContent = cleanCode;
+        $("inviteNameInput").value = "";
+        $("inviteBanner").classList.remove("hidden");
+      }
+    }
   }
 }
+
+$("btnDirectJoin").addEventListener("click", () => {
+  if (!pendingInviteCode) return;
+  const chosenName = $("inviteNameInput").value.trim() || $("playerNameInput").value.trim() || "Joueur";
+  joinRoomByCode(pendingInviteCode, chosenName);
+});
+
+$("inviteNameInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $("btnDirectJoin").click();
+  }
+});
+
+$("btnCancelInvite").addEventListener("click", () => {
+  $("inviteBanner").classList.add("hidden");
+  pendingInviteCode = null;
+  window.history.replaceState({}, "", "/");
+});
 
 function getPlayerProfile() {
   const name = $("playerNameInput").value.trim() || "Joueur";
@@ -151,12 +210,36 @@ $("btnLeaveRoom").addEventListener("click", () => {
   updateTopbar();
 });
 
-$("btnCopyLink").addEventListener("click", async () => {
+function getInviteUrl() {
+  return roomState ? `${window.location.origin}/?room=${roomState.code}` : window.location.origin;
+}
+
+$("btnShareInvite").addEventListener("click", async () => {
   if (!roomState) return;
-  const url = `${window.location.origin}/?room=${roomState.code}`;
+  const url = getInviteUrl();
+  const text = `Viens jouer avec moi sur MimiParty ! Clique sur le lien pour entrer directement dans ma partie (code : ${roomState.code}) :`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Invitation MimiParty 🎨", text, url });
+      return;
+    } catch {
+      // L'utilisateur a annulé ou partage indisponible -> fallback copie
+    }
+  }
   try {
     await navigator.clipboard.writeText(url);
-    showToast("Lien d'invitation copié ! Partage-le à tes amis 🎉", "success");
+    showToast("Lien d'invitation directe copié ! Envoie-le à tes amis 🎉", "success");
+  } catch {
+    showToast(`Lien : ${url}`, "info");
+  }
+});
+
+$("btnCopyLink").addEventListener("click", async () => {
+  if (!roomState) return;
+  const url = getInviteUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("Lien d'invitation directe copié ! 🎉", "success");
   } catch {
     showToast(`Code du salon : ${roomState.code}`, "info");
   }

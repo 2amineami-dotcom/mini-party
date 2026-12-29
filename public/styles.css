@@ -139,6 +139,34 @@ h1, h2, h3, .brand-name {
   color: var(--text);
 }
 
+/* Bannière d'invitation directe (?room=CODE) */
+.invite-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+  background: #fffbeb;
+  border-color: #fbbf24;
+}
+.invite-banner h2 {
+  font-size: 1.45rem;
+  margin-top: 4px;
+}
+.invite-banner h2 strong {
+  color: #7c3aed;
+  letter-spacing: 3px;
+}
+.invite-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+  max-width: 460px;
+}
+
 /* Hero */
 .hero {
   text-align: center;

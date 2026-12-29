@@ -503,7 +503,8 @@ $("btnStartGame").addEventListener("click", () => {
         }
       : roomState.selectedGame === "hors_sujet"
       ? {
-          drawTime: Number($("hsDrawTime").value)
+          drawTime: Number($("hsDrawTime").value),
+          imposterCount: Number($("hsImposterCount").value)
         }
       : roomState.selectedGame === "top_croquis"
       ? {
@@ -1270,18 +1271,19 @@ function renderHorsSujet(state) {
     $("hsProgress").textContent = `${g.readyCount}/${g.totalPlayers} prêts`;
     $("hsStatusText").textContent = "Découvre ton rôle et ton thème !";
 
+    const impNote = g.imposterCount > 1 ? ` (${g.imposterCount} Fantômes dans cette manche !)` : "";
     if (g.me?.isImposter) {
       $("hsThemeEmoji").textContent = "👻";
       $("hsThemeRoleBadge").textContent = "RÔLE SECRET";
-      $("hsThemeRevealWord").textContent = "TU ES LE CRAYON FANTÔME !";
+      $("hsThemeRevealWord").textContent = "TU ES UN CRAYON FANTÔME !";
       $("hsThemeRevealDesc").textContent =
-        "Tu ne reçois aucun thème ! Sur l'écran suivant, improvise un dessin pour passer inaperçu.";
+        `Tu ne reçois aucun thème ! Sur l'écran suivant, improvise un dessin pour passer inaperçu.${impNote}`;
     } else {
       $("hsThemeEmoji").textContent = "🎯";
       $("hsThemeRoleBadge").textContent = "TON THÈME SECRET";
       $("hsThemeRevealWord").textContent = g.me?.subject || "...";
       $("hsThemeRevealDesc").textContent =
-        "Mémorise bien ce thème ! Sur l'écran suivant, dessine un élément en rapport sur ton carnet.";
+        `Mémorise bien ce thème ! Sur l'écran suivant, dessine un élément en rapport sur ton carnet.${impNote}`;
     }
 
     $("btnHsReadyDraw").disabled = Boolean(g.me?.isReadyForDraw);
@@ -1348,9 +1350,9 @@ function renderHorsSujet(state) {
     $("hsGalleryHint").textContent = "Le thème reste caché pendant qu'il observe vos dessins !";
     $("hsVotePanelHint").textContent = "Résultat des votes :";
     $("hsImposterGuessCard").classList.remove("hidden");
-    const isMeImp = Boolean(g.me?.isImposter);
-    $("hsImposterCaughtTitle").textContent = `${g.voteResult?.accusedName || "Le Crayon Fantôme"} était l'imposteur !`;
-    $("hsImposterGuessDesc").textContent = isMeImp
+    const isMeCaught = Boolean(g.me?.isCaughtImposter);
+    $("hsImposterCaughtTitle").textContent = `${g.voteResult?.accusedName || "Un Crayon Fantôme"} était un imposteur !`;
+    $("hsImposterGuessDesc").textContent = isMeCaught
       ? "Tu as été démasqué, mais le thème est encore caché ! Regarde les dessins et choisis le bon thème pour gagner :"
       : "Il a été démasqué, mais le thème reste secret ! Il doit choisir le bon thème parmi ces propositions :";
 
@@ -1358,14 +1360,14 @@ function renderHorsSujet(state) {
     choicesEl.innerHTML = (g.proposedSubjects || [])
       .map(
         (subj) => `
-        <button class="hs-choice-btn" data-hs-subject="${escapeHtml(subj)}" ${!isMeImp ? "disabled" : ""}>
+        <button class="hs-choice-btn" data-hs-subject="${escapeHtml(subj)}" ${!isMeCaught ? "disabled" : ""}>
           ${escapeHtml(subj)}
         </button>
       `
       )
       .join("");
 
-    if (isMeImp) {
+    if (isMeCaught) {
       choicesEl.querySelectorAll("[data-hs-subject]").forEach((btn) => {
         btn.addEventListener("click", () => {
           socket.emit("horsSujet:imposterGuess", { guess: btn.dataset.hsSubject });

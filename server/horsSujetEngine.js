@@ -37,7 +37,8 @@ export class HorsSujetEngine {
     // theme_reveal -> draw -> discuss -> imposter_guess -> game_over
     this.phase = "idle";
     this.subject = "";
-    this.imposterId = null;
+    this.imposterIds = new Set();
+    this.caughtImposterId = null;
     this.readyForDraw = new Set();
     this.drawings = new Map(); // playerId -> dataUrl
     this.votes = new Map(); // voterId -> targetId
@@ -49,19 +50,30 @@ export class HorsSujetEngine {
     this.imposterGuess = "";
     this.proposedSubjects = [];
     this.settings = {
-      drawTime: 75
+      drawTime: 75,
+      imposterCount: 1
     };
   }
 
   start(settings = {}) {
     this.clearTimer();
+    const players = this.room.players;
     const rawDraw = Number(settings.drawTime);
     const drawTime = rawDraw === 0 ? 0 : Math.min(600, Math.max(30, rawDraw || 75));
-    this.settings = { drawTime };
+    const maxAllowedImposters = Math.min(3, Math.max(1, players.length - 1));
+    const imposterCount = Math.min(maxAllowedImposters, Math.max(1, Number(settings.imposterCount) || 1));
+    this.settings = { drawTime, imposterCount };
 
-    const players = this.room.players;
     this.subject = pickRandom(HORS_SUJET_TOPICS);
-    this.imposterId = pickRandom(players).id;
+
+    // Choisit aléatoirement 1 à 3 Crayons Fantômes
+    const shuffled = [...players];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    this.imposterIds = new Set(shuffled.slice(0, imposterCount).map((p) => p.id));
+    this.caughtImposterId = null;
     this.readyForDraw.clear();
     this.drawings.clear();
     this.votes.clear();
@@ -111,7 +123,7 @@ export class HorsSujetEngine {
       if (!p.isBot) return;
       setTimeout(() => {
         if (this.phase !== "draw") return;
-        const isImp = p.id === this.imposterId;
+        const isImp = this.imposterIds.has(p.id);
         this.submitDrawing(p.id, generateBotSketchSvg(isImp), true);
       }, 2000 + Math.random() * 2500);
     });
@@ -210,7 +222,7 @@ export class HorsSujetEngine {
 
     const accusedId = top.length === 1 ? top[0] : null;
     const accused = accusedId ? this.room.players.find((p) => p.id === accusedId) : null;
-    const caughtImposter = accusedId === this.imposterId;
+    const caughtImposter = Boolean(accusedId && this.imposterIds.has(accusedId));
 
     this.voteResult = {
       tie: !accusedId,
@@ -222,7 +234,8 @@ export class HorsSujetEngine {
     };
 
     if (caughtImposter) {
-      // L'imposteur est révélé, mais pas le thème : 6 thèmes proposés au choix !
+      this.caughtImposterId = accusedId;
+      // L'imposteur démasqué est révélé, mais pas le thème : 6 thèmes proposés au choix !
       const distractors = HORS_SUJET_TOPICS.filter((t) => t !== this.subject);
       for (let i = distractors.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -238,20 +251,28 @@ export class HorsSujetEngine {
       this.phase = "imposter_guess";
       this.broadcast();
 
-      const impPlayer = this.room.players.find((p) => p.id === this.imposterId);
+      const impPlayer = this.room.players.find((p) => p.id === this.caughtImposterId);
       if (impPlayer?.isBot) {
         setTimeout(() => {
           if (this.phase === "imposter_guess") {
-            this.submitImposterGuess(this.imposterId, pickRandom(this.proposedSubjects));
+            this.submitImposterGuess(this.caughtImposterId, pickRandom(this.proposedSubjects));
           }
         }, 2000);
       }
     } else {
-      const impPlayer = this.room.players.find((p) => p.id === this.imposterId);
+      const impNames = this.room.players
+        .filter((p) => this.imposterIds.has(p.id))
+        .map((p) => p.name)
+        .join(", ");
+      const plural = this.imposterIds.size > 1;
       this.winner = "imposter";
       this.winReason = accused
-        ? `Vous avez accusé ${accused.name} à tort ! Le Crayon Fantôme était ${impPlayer?.name} !`
-        : `Égalité dans les votes ! ${impPlayer?.name} (le Crayon Fantôme) s'échappe !`;
+        ? `Vous avez accusé ${accused.name} à tort ! ${
+            plural ? `Les Crayons Fantômes étaient ${impNames}` : `Le Crayon Fantôme était ${impNames}`
+          } !`
+        : `Égalité dans les votes ! ${
+            plural ? `Les Crayons Fantômes (${impNames}) s'échappent` : `${impNames} (le Crayon Fantôme) s'échappe`
+          } !`;
       this.phase = "game_over";
       this.broadcast();
     }
@@ -259,10 +280,10 @@ export class HorsSujetEngine {
 
   submitImposterGuess(playerId, guess) {
     if (this.phase !== "imposter_guess") return;
-    if (playerId !== this.imposterId) return;
+    if (playerId !== this.caughtImposterId) return;
 
     this.imposterGuess = String(guess || "").trim();
-    const impPlayer = this.room.players.find((p) => p.id === this.imposterId);
+    const impPlayer = this.room.players.find((p) => p.id === this.caughtImposterId);
 
     const normGuess = normalizeWord(this.imposterGuess);
     const normSubject = normalizeWord(this.subject);
@@ -288,7 +309,7 @@ export class HorsSujetEngine {
   }
 
   getStateForPlayer(playerId) {
-    const isImposter = playerId === this.imposterId;
+    const isImposter = this.imposterIds.has(playerId);
     const revealGallery = ["discuss", "imposter_guess", "game_over"].includes(this.phase);
 
     return {
@@ -296,8 +317,10 @@ export class HorsSujetEngine {
       phase: this.phase,
       endsAt: this.endsAt,
       settings: this.settings,
+      imposterCount: this.imposterIds.size,
       me: {
         isImposter,
+        isCaughtImposter: playerId === this.caughtImposterId,
         subject: isImposter ? null : this.subject,
         isReadyForDraw: this.readyForDraw.has(playerId),
         hasDrawn: this.drawings.has(playerId),
@@ -317,8 +340,10 @@ export class HorsSujetEngine {
         hasVoted: this.votes.has(p.id),
         drawing: revealGallery ? this.drawings.get(p.id) || null : null,
         isImposter:
-          this.phase === "game_over" || (this.phase === "imposter_guess" && p.id === this.imposterId)
-            ? p.id === this.imposterId
+          this.phase === "game_over"
+            ? this.imposterIds.has(p.id)
+            : this.phase === "imposter_guess" && p.id === this.caughtImposterId
+            ? true
             : null
       })),
       voteResult: this.voteResult,
